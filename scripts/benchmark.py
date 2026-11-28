@@ -104,6 +104,21 @@ def apagar_estatistica_tenant(conn) -> None:
         )
 
 
+# Tabelas em que cada unidade pertence a uma unica empresa (tenant_id depende de unidade_id).
+TABELAS_COM_UNIDADE = ("ocorrencias", "fichas", "vistorias")
+
+
+def ajustar_estatistica_estendida(conn, criar: bool) -> None:
+    """Estatistica estendida (dependencies) entre tenant_id e unidade_id. Sem ela, o
+    planejador multiplica as duas seletividades como se fossem independentes e subestima as
+    linhas por um fator proximo do numero de empresas (achado da Sprint 2)."""
+    for tabela in TABELAS_COM_UNIDADE:
+        nome = f"est_{tabela}_tenant_unidade"
+        conn.execute(f"DROP STATISTICS IF EXISTS {nome}")
+        if criar:
+            conn.execute(f"CREATE STATISTICS {nome} (dependencies) ON tenant_id, unidade_id FROM {tabela}")
+
+
 def preparar_condicao(conn, estudo: str, condicao: str, estatistica_tenant: str) -> None:
     """Deixa o banco com exatamente os indices da condicao e atualiza as estatisticas."""
     todos = todos_os_indices(estudo)
@@ -111,6 +126,7 @@ def preparar_condicao(conn, estudo: str, condicao: str, estatistica_tenant: str)
         conn.execute(f"DROP INDEX IF EXISTS {nome}")
     for _, instrucao in indices_da_condicao(estudo, condicao).values():
         conn.execute(instrucao)
+    ajustar_estatistica_estendida(conn, estatistica_tenant == "estendida")
     for tabela in TABELAS_COM_TENANT:
         conn.execute(f"ANALYZE {tabela}")
     if estatistica_tenant == "ausente":
@@ -154,9 +170,11 @@ def main() -> int:
     ap.add_argument("--repeticoes", type=int, default=10)
     ap.add_argument("--aquecimento", type=int, default=3)
     ap.add_argument("--semente", type=int, default=42)
-    ap.add_argument("--estatistica-tenant", choices=("atualizada", "ausente"), default="atualizada",
+    ap.add_argument("--estatistica-tenant", choices=("atualizada", "ausente", "estendida"),
+                    default="atualizada",
                     help="'ausente' remove as estatisticas de tenant_id apos cada ANALYZE, como a "
-                         "producao hoje (coluna da V76 sem ANALYZE)")
+                         "producao hoje (coluna da V76 sem ANALYZE); 'estendida' e a atualizada "
+                         "mais CREATE STATISTICS (dependencies) em (tenant_id, unidade_id)")
     ap.add_argument("--timeout-s", type=float, default=60.0,
                     help="interrompe uma consulta apos este tempo (registrada como censurada)")
     ap.add_argument("--saida", type=Path, default=None,

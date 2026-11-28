@@ -10,6 +10,8 @@ empresas, 8.000 linhas por empresa.
 Matriz B (P3): estudo vistorias, estatistica `ausente` (como a producao hoje), tamanhos
 350 x 1, 1.000 x 1, 8.000 x 1 e 8.000 x 5 (os dois ultimos reaproveitam os bancos da
 Matriz A). Antes de cada execucao da Matriz B a equivalencia da reescrita e conferida.
+Matriz C (Sprint 3): estudo v2 com estatistica `estendida` (a atualizada mais
+CREATE STATISTICS (dependencies) em tenant_id e unidade_id), nos mesmos bancos da Matriz A.
 
 Uso:
     python scripts/rodar_matrizes.py              # tudo, com os parametros da proposta
@@ -28,12 +30,15 @@ PY = sys.executable
 # (empresas, linhas por empresa, [(nome da execucao, estudo, estatistica de tenant_id)])
 PLANO = [
     (1, 8000, [("A_01emp_ausente", "v2", "ausente"), ("A_01emp_atualizada", "v2", "atualizada"),
-               ("B_8000x1", "vistorias", "ausente")]),
-    (2, 8000, [("A_02emp_ausente", "v2", "ausente"), ("A_02emp_atualizada", "v2", "atualizada")]),
+               ("B_8000x1", "vistorias", "ausente"), ("C_01emp_estendida", "v2", "estendida")]),
+    (2, 8000, [("A_02emp_ausente", "v2", "ausente"), ("A_02emp_atualizada", "v2", "atualizada"),
+               ("C_02emp_estendida", "v2", "estendida")]),
     (5, 8000, [("A_05emp_ausente", "v2", "ausente"), ("A_05emp_atualizada", "v2", "atualizada"),
-               ("B_8000x5", "vistorias", "ausente")]),
-    (10, 8000, [("A_10emp_ausente", "v2", "ausente"), ("A_10emp_atualizada", "v2", "atualizada")]),
-    (50, 8000, [("A_50emp_ausente", "v2", "ausente"), ("A_50emp_atualizada", "v2", "atualizada")]),
+               ("B_8000x5", "vistorias", "ausente"), ("C_05emp_estendida", "v2", "estendida")]),
+    (10, 8000, [("A_10emp_ausente", "v2", "ausente"), ("A_10emp_atualizada", "v2", "atualizada"),
+                ("C_10emp_estendida", "v2", "estendida")]),
+    (50, 8000, [("A_50emp_ausente", "v2", "ausente"), ("A_50emp_atualizada", "v2", "atualizada"),
+                ("C_50emp_estendida", "v2", "estendida")]),
     (1, 350, [("B_350x1", "vistorias", "ausente")]),
     (1, 1000, [("B_1000x1", "vistorias", "ausente")]),
 ]

@@ -3,6 +3,9 @@
 Estudo do efeito dos índices compostos da migração V2 sobre o tempo de execução das listagens do **Sentinela**, um sistema de gestão operacional de segurança em produção.
 
 - Proposta da Sprint 1: [PROPOSTA.md](PROPOSTA.md)
+- Resultados da Sprint 2: [analise/RESULTADOS_S02.md](analise/RESULTADOS_S02.md)
+- Documento final (rascunho da Sprint 3): [docs/DOCUMENTO.md](docs/DOCUMENTO.md)
+- Roteiro da apresentação: [docs/APRESENTACAO.md](docs/APRESENTACAO.md)
 - Disciplina: Laboratório de Experimentação de Software, Engenharia de Software (PUC Minas)
 
 ## Estrutura
@@ -96,6 +99,20 @@ São duas matrizes (ver PROPOSTA.md, seção 6). Sempre com `--repeticoes 30`.
 .\.venv\Scripts\python scripts/gerar_dados.py --tamanho 8000 --empresas 5
 .\.venv\Scripts\python scripts/benchmark.py --estudo vistorias --repeticoes 30 --timeout-s 60
 ```
+
+**Matriz C (estatística estendida, Sprint 3): 5 execuções.** Repete a Matriz A com `--estatistica-tenant estendida`, que é a estatística atualizada mais `CREATE STATISTICS (dependencies)` em `tenant_id` e `unidade_id`. Testa se isso corrige o erro de estimativa que cresce com o número de empresas:
+
+```powershell
+.\.venv\Scripts\python scripts/rodar_matrizes.py --so C_
+```
+
+### Gráficos (Sprint 3)
+
+```powershell
+.\.venv\Scripts\python analise/graficos.py
+```
+
+Grava os PNG em `analise/graficos/` e os números de cada gráfico em `analise/graficos/dados_graficos.csv`.
 
 Sem índice, a consulta de vistorias cresce de forma quase quadrática. As medições que estouram o tempo limite ficam registradas como censuradas (`estourou_timeout`). O CSV traz também o erro de estimativa do planejador (`linhas_estimadas` e `linhas_reais_no_scan`).
 
