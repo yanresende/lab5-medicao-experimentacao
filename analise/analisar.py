@@ -94,6 +94,28 @@ def p1_estatistica(df: pd.DataFrame) -> pd.DataFrame:
     return tabela
 
 
+def estendida(df: pd.DataFrame) -> pd.DataFrame:
+    """Sprint 3 (Matriz C): `atualizada` contra `estendida` (atualizada mais CREATE STATISTICS
+    (dependencies) em tenant_id e unidade_id). Positivo = so a atualizada e mais lenta."""
+    linhas = []
+    base = df[(~df["censurada"]) & (df["estudo"] == "v2")]
+    if "estendida" not in set(base["estatistica_tenant"]):
+        return pd.DataFrame()
+    for chave, grupo in base.groupby(CHAVE + ["condicao"]):
+        atu = grupo.loc[grupo["estatistica_tenant"] == "atualizada", "tempo_exec_ms"].to_numpy()
+        est = grupo.loc[grupo["estatistica_tenant"] == "estendida", "tempo_exec_ms"].to_numpy()
+        r = comparar(atu, est)
+        if r:
+            linhas.append({**dict(zip(CHAVE + ["condicao"], chave)), **r})
+    tabela = pd.DataFrame(linhas)
+    if not tabela.empty:
+        tabela["p_holm"] = holm(tabela["p_valor"].tolist())
+        tabela = tabela.rename(columns={"mediana_a_ms": "mediana_atualizada_ms",
+                                        "mediana_b_ms": "mediana_estendida_ms",
+                                        "razao_medianas": "razao_atualizada_sobre_estendida"})
+    return tabela
+
+
 def indice_contra_sem(df: pd.DataFrame) -> pd.DataFrame:
     """Cada condicao contra `sem_indice`, na mesma execucao (estatistica e empresas iguais)."""
     linhas = []
@@ -192,6 +214,7 @@ def main() -> int:
     resultados = {
         "descritiva": descritiva(df),
         "p1_estatistica": p1_estatistica(df),
+        "estendida": estendida(df),
         "indice_contra_sem": indice_contra_sem(df),
         "p2_escala": p2_escala(df),
         "p3_reescrita": p3_reescrita(df),

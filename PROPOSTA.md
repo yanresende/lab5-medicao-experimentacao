@@ -217,7 +217,7 @@ Sem índice, a consulta cresce de forma quase quadrática. Um tempo limite (`--t
 | Controle | Experimental | O grupo controla os fatores e o ambiente na réplica. Nada é controlado em produção. |
 | Nível de evidência | Forte para o efeito técnico (controlado), limitado para o impacto em produção (uma foto, uma empresa, poucos usuários) | O desenho pareado e a randomização sustentam a causalidade na réplica. A generalização é limitada. |
 
-Esta é a primeira versão. Será revisada na Lab05S03.
+Esta é a primeira versão. A versão revisada com os resultados está em `docs/DOCUMENTO.md`, seção 4.
 
 ## 8. Ameaças à validade (versão inicial)
 

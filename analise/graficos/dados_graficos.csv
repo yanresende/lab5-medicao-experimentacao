@@ -1,0 +1,67 @@
+grafico,serie,x,mediana_ms,erro_mediano
+p1,ausente,1,0.8514999999999999,
+p1,ausente,2,1.1495,
+p1,ausente,5,1.6035,
+p1,ausente,10,2.3369999999999997,
+p1,ausente,50,3.7285000000000004,
+p1,atualizada,1,0.054,
+p1,atualizada,2,0.0545,
+p1,atualizada,5,0.07150000000000001,
+p1,atualizada,10,0.064,
+p1,atualizada,50,3.6185,
+p1,estendida,1,0.0455,
+p1,estendida,2,0.063,
+p1,estendida,5,0.0805,
+p1,estendida,10,0.0805,
+p1,estendida,50,0.0865,
+p2,sem_indice,1,0.8194999999999999,
+p2,sem_indice,2,1.2065000000000001,
+p2,sem_indice,5,2.222,
+p2,sem_indice,10,4.0715,
+p2,sem_indice,50,13.767499999999998,
+p2,producao,1,0.7795000000000001,
+p2,producao,2,1.2799999999999998,
+p2,producao,5,1.6655,
+p2,producao,10,2.269,
+p2,producao,50,3.7234999999999996,
+p2,tenant_unidade_data,1,0.8445,
+p2,tenant_unidade_data,2,1.166,
+p2,tenant_unidade_data,5,1.8530000000000002,
+p2,tenant_unidade_data,10,2.3225,
+p2,tenant_unidade_data,50,3.9115,
+p2,tenant_data,1,0.061,
+p2,tenant_data,2,0.0795,
+p2,tenant_data,5,0.093,
+p2,tenant_data,10,0.0765,
+p2,tenant_data,50,0.089,
+erro,ausente,1,,197.41666666666666
+erro,ausente,2,,197.41666666666666
+erro,ausente,5,,197.41666666666666
+erro,ausente,10,,197.41666666666666
+erro,ausente,50,,175.44444444444446
+erro,atualizada,1,,1.0
+erro,atualizada,2,,2.0
+erro,atualizada,5,,4.971668415529906
+erro,atualizada,10,,10.059447983014863
+erro,atualizada,50,,41.55263157894737
+erro,estendida,1,,1.0
+erro,estendida,2,,1.0
+erro,estendida,5,,1.0006335797254489
+erro,estendida,10,,0.9993672221050411
+erro,estendida,50,,0.8535135135135136
+p3,vistorias_alertas|sem_indice,350 (volume real),2.7215,
+p3,vistorias_alertas|sem_indice,1.000,15.236,
+p3,vistorias_alertas|sem_indice,8.000,741.608,
+p3,vistorias_alertas|sem_indice,8.000 × 5 empresas,1176.6840000000002,
+p3,vistorias_alertas|com_indice,350 (volume real),0.2455,
+p3,vistorias_alertas|com_indice,1.000,0.465,
+p3,vistorias_alertas|com_indice,8.000,2.341,
+p3,vistorias_alertas|com_indice,8.000 × 5 empresas,11.7875,
+p3,vistorias_alertas_reescrita|sem_indice,350 (volume real),1.9249999999999998,
+p3,vistorias_alertas_reescrita|sem_indice,1.000,13.344,
+p3,vistorias_alertas_reescrita|sem_indice,8.000,4.743,
+p3,vistorias_alertas_reescrita|sem_indice,8.000 × 5 empresas,7.292,
+p3,vistorias_alertas_reescrita|com_indice,350 (volume real),1.9224999999999999,
+p3,vistorias_alertas_reescrita|com_indice,1.000,13.3615,
+p3,vistorias_alertas_reescrita|com_indice,8.000,3.5545,
+p3,vistorias_alertas_reescrita|com_indice,8.000 × 5 empresas,7.2955000000000005,
