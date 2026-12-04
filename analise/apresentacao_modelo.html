@@ -26,6 +26,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid 
 ol,ul{margin:6px 0;padding-left:20px}li{margin-bottom:5px}
 .passos{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.passos div{flex:1 1 170px;border:1px solid var(--g);border-radius:10px;background:#fff;padding:12px;font-size:14px}
 a{color:var(--az)}
+.nota{margin:10px 0 0;border-top:1px solid var(--g);padding-top:8px;font-size:13.5px;color:var(--t2)}.nota p{margin:0 0 3px}.nota b{color:var(--t)}
 </style>
 </head>
 <body>
@@ -107,7 +108,7 @@ a{color:var(--az)}
 <section data-t="P3 Vistorias">
 <h1>P3: a consulta de alertas cresce quase ao quadrado</h1>
 <p class="sub">Tempo mediano, unidade 1, plano customizado, escala logarítmica.</p>
-<div class="cartao"><div class="leg" id="l_p3"></div><svg id="g_p3"></svg></div>
+<div class="cartao" style="max-width:820px;margin:auto"><div class="leg" id="l_p3"></div><svg id="g_p3"></svg></div>
 <div class="conclusao">Índice ou reescrita resolvem. Mas os 491 ms de produção não foram reproduzidos (2,7 ms aqui): a causa lá continua em aberto.</div>
 </section>
 
@@ -119,7 +120,7 @@ a{color:var(--az)}
 <div class="cartao"><h3>p95 do tempo de resposta (s)</h3><svg id="g_lat"></svg></div>
 <div class="cartao"><h3>Respostas entregues por segundo</h3><svg id="g_vaz"></svg></div>
 <div class="cartao"><h3>Erros com 26 estados e 5 anos</h3><svg id="g_err"></svg></div>
-<div class="cartao"><h3>Mediana contra p95, 100 usuários, 5 anos (s)</h3><svg id="g_med"></svg></div>
+<div class="cartao"><h3>Mediana contra p95, 100 usuários (s)</h3><svg id="g_med"></svg></div>
 </div>
 <div class="conclusao">Entre 50 e 100 usuários, com 5 anos de dados, o sistema entra em colapso: chegam mais pedidos e ele entrega menos respostas.</div>
 </section>
@@ -215,6 +216,25 @@ function caixas(id,xs,series,titulo){
 const C=k=>D.carga[k],U=[1,10,25,50,100,200];
 const col=(k,campo,esc=1,us=U)=>us.map(u=>{const r=C(k).find(r=>r.usuarios===u);return r?r[campo]/esc:null});
 const tela=(c,t,i)=>D.telas[c+"|"+t][i];
+// explicação de cada gráfico: [o que mede, o que se conclui]
+const NOTAS={
+g_prod:["Parte do tempo total de execução do banco em produção gasta por grupo de consultas.","Uma só consulta, a de alertas de vistorias, domina (73%). As ligadas aos índices da V2 somam menos de 3%."],
+g_cx:["Tempo de 30 execuções da listagem. A caixa é a metade central, o traço preto é a mediana e a linha vai do percentil 5 ao 95. Quanto mais baixo, melhor.","De 1 a 10 empresas, sem estatística fica bem acima. Com 50, a estatística comum empata com a falta dela; só a estendida continua baixa."],
+g_bl:["Quantos blocos (páginas de 8 KB) o banco lê para responder. É o esforço, independente da velocidade da máquina.","Com estatística são 52 blocos até 10 empresas; sem ela, de 299 a 2.387. Com 50 empresas os dois leem 4.092."],
+calor:["Tempo sem estatística dividido pelo tempo com estatística. 1× é sem diferença; quanto mais forte a cor, pior.","O ganho se concentra na primeira página de ocorrências (16 a 37 vezes, até 10 empresas). Nas fichas é quase nulo."],
+g_p2:["Tempo mediano da listagem para cada índice, de 1 a 50 empresas. Linha plana significa que o crescimento não pesa.","Só (tenant, data) fica plana, abaixo de 0,1 ms. As outras sobem a cada empresa."],
+g_p2b:["O mesmo tempo, só no maior cenário. Quanto menor, melhor.","(tenant, data) responde em 0,09 ms, contra 3,7 ms do índice de produção e 13,8 ms sem índice."],
+g_er:["Quantas vezes o banco erra a previsão do número de linhas. 1 é acerto.","Sem estatística erra perto de 200 vezes; com a comum o erro cresce até 42 vezes; com a estendida fica perto de 1."],
+g_p3:["Tempo mediano da consulta de alertas conforme o volume de vistorias. Cada linha da grade vale 10 vezes a anterior.","Sem índice, vai de 2,6 ms a mais de 1 s. Com índice fica em até 11 ms. A reescrita, mesmo sem índice, ajuda muito nos volumes grandes e pouco nos pequenos."],
+g_lat:["p95: 95% das respostas chegaram em até esse tempo. Escala logarítmica; quanto menor, melhor.","Até 50 usuários todos ficam abaixo de 3 s. Com 100, só o cenário de 5 anos dispara para 31 s."],
+g_vaz:["Vazão: respostas entregues por segundo. Deveria subir junto com os usuários.","Com 1 ano de dados sobe até perto de 30. Com 5 anos trava: cai de 8,2 para 6,1 entre 50 e 100 usuários."],
+g_err:["Quantidade de requisições que falharam no cenário de 26 estados e 5 anos.","Nenhum erro até 50 usuários; 38 com 100 e 108 com 200."],
+g_med:["Mediana é a resposta típica; p95 representa quem mais espera. 100 usuários simultâneos.","Com 1 ano a resposta típica é rápida (0,06 s). Com 5 anos até a típica passa a 4,9 s, e o p95 a 31 s."],
+g_mb:["Quantidade de dados que cada tela baixa em uma única chamada. Escala logarítmica.","Passagens e vistorias crescem com o acúmulo, até 84 e 39 MB. Sites também cresce. Alertas, fichas e ocorrências quase não mudam."],
+g_ms:["Tempo de cada tela sem concorrência, com um usuário.","Passagens é a mais lenta (1,7 s). Fichas vem depois (0,77 s) mesmo com resposta pequena: é o próximo alvo."],
+g_d1:["p95 de cada configuração com 100 usuários. Quanto menor, melhor.","Mais conexões sozinhas reduzem para 18 s; a paginação, para 3,3 s; as duas, para 1,9 s."],
+g_d2:["p95 de cada configuração de 25 a 200 usuários. Escala logarítmica.","As correções adiam o limite: com 100 usuários funciona, com 200 todas passam de 30 s."]};
+function notas(){for(const [id,[m,c]] of Object.entries(NOTAS))$(id).insertAdjacentHTML("afterend",`<div class="nota"><p><b>O que mede:</b> ${m}</p><p><b>Conclusão:</b> ${c}</p></div>`)}
 function desenhar(){
  barras("g_prod",["Alertas de vistorias","Ligadas à V2 (<3%)","Demais"],[{v:[73,3,24],c:AZ,cores:[LA,AZ,"#b9b8b3"]}],{titulo:"% do tempo total de execução"});
  const est=[["Sem estatística",LA,"ausente"],["Com estatística",AZ,"atualizada"],["Estendida",VE,"estendida"]];
@@ -235,7 +255,7 @@ function desenhar(){
  barras("g_med",cen.map(c=>c[0].replace(" estados","e")),[{n:"Mediana",c:"#b9b8b3",v:cen.map(c=>col(c[2],"mediana_ms",1000,[100])[0])},{n:"p95",c:AZ,v:cen.map(c=>col(c[2],"p95_ms",1000,[100])[0])}],{log:true,titulo:"cinza = mediana, azul = p95"});
  const tam=[["2 estados",AZ,"02x1"],["26 estados, 1 ano",VE,"26x1"],["26 estados, 5 anos",LA,"26x5"]];
  const T=["visitas_todas","vistorias_todas","sites","fichas","alertas","ocorrencias"],TN=["Passagens","Vistorias","Sites","Fichas","Alertas","Ocorrências"];
- leg("l_mb",tam);barras("g_mb",TN,tam.map(([a,c,k])=>({n:a,c,v:T.map(t=>tela(k,t,1)/1024)})),{log:true,titulo:"MB, escala log"});
+ leg("l_mb",tam);barras("g_mb",TN,tam.map(([a,c,k])=>({n:a,c,v:T.map(t=>tela(k,t,1)/1000)})),{log:true,titulo:"MB, escala log"});
  leg("l_ms",tam);barras("g_ms",TN,tam.map(([a,c,k])=>({n:a,c,v:T.map(t=>tela(k,t,0))})),{titulo:"ms"});
  const cor=[["Atual",LA,"26x5|atual"],["30 conexões",AM,"26x5|pool30"],["Paginação",AZ,"26x5|paginado"],["As duas",VE,"26x5|paginado_pool30"]];
  leg("l_dp",cor);
@@ -246,7 +266,7 @@ const S=[...document.querySelectorAll("section")];let atual=0;
 function ir(i){atual=Math.max(0,Math.min(S.length-1,i));S.forEach((s,j)=>s.classList.toggle("on",j===atual));[...$("nav").children].forEach((b,j)=>b.setAttribute("aria-pressed",j===atual));history.replaceState(null,"","#"+atual);scrollTo(0,0)}
 S.forEach((s,i)=>{const b=document.createElement("button");b.textContent=(i+1)+". "+s.dataset.t;b.onclick=()=>ir(i);$("nav").append(b)});
 addEventListener("keydown",e=>{if(["ArrowRight","PageDown"," "].includes(e.key)){e.preventDefault();ir(atual+1)}if(["ArrowLeft","PageUp"].includes(e.key)){e.preventDefault();ir(atual-1)}});
-desenhar();ir(+location.hash.slice(1)||0);
+desenhar();notas();ir(+location.hash.slice(1)||0);
 </script>
 </body>
 </html>
