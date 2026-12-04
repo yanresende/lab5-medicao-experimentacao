@@ -26,13 +26,18 @@ def main() -> None:
     d["caixas"] = {e: [quartis(prod[(prod.estatistica_tenant == e) & (prod.empresas == n)].tempo_exec_ms)
                        for n in EMP] for e in ("ausente", "atualizada", "estendida")}
     blocos = prod.groupby(["estatistica_tenant", "empresas"]).shared_hit.median()
-    d["blocos"] = {e: [float(blocos[e][n]) for n in EMP] for e in ("ausente", "atualizada")}
+    d["blocos"] = {e: [float(blocos[e][n]) for n in EMP] for e in ("ausente", "atualizada", "estendida")}
 
     # mapa de calor: quantas vezes mais lento sem estatistica (indices de producao, plano customizado)
     m = a[(a.condicao == "producao") & (a.modo_plano == "custom") & (a.estatistica_tenant != "estendida")]
     g = m.groupby(["consulta_id", "variante", "empresas", "estatistica_tenant"]).tempo_exec_ms.median().unstack()
     r = g.ausente / g.atualizada
     d["calor"] = []
+    # estatistica comum dividida pela estendida; None quando o plano e o mesmo (diferenca e so ruido de sessao)
+    e = a[(a.condicao == "producao") & (a.modo_plano == "custom")]
+    ge = e.groupby(["consulta_id", "variante", "empresas", "estatistica_tenant"])
+    te, planos = ge.tempo_exec_ms.median().unstack(), ge.nos.first().unstack()
+    d["calor_est"] = []
     for consulta, variante, nome in [("ocorrencias_unidade_data", "u1|off0", "Ocorrências, 1ª página"),
                                      ("ocorrencias_unidade_data", "u1|off500", "Ocorrências, página distante"),
                                      ("fichas_data_sem_foto", "u1", "Fichas sem foto"),
@@ -40,6 +45,9 @@ def main() -> None:
         variantes = m[m.consulta_id == consulta].variante.unique()
         v = variante if variante in variantes else sorted(x for x in variantes if x.startswith("u1"))[0]
         d["calor"].append([nome, [round(float(r[(consulta, v, n)]), 1) for n in EMP]])
+        d["calor_est"].append([nome, [None if planos.atualizada[(consulta, v, n)] == planos.estendida[(consulta, v, n)]
+                                      else round(float(te.atualizada[(consulta, v, n)] / te.estendida[(consulta, v, n)]), 1)
+                                      for n in EMP]])
 
     gen = base[(base.modo_plano == "generic") & (base.estatistica_tenant == "atualizada")]
     med = gen.groupby(["condicao", "empresas"]).tempo_exec_ms.median()

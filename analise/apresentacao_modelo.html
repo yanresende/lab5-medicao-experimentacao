@@ -84,6 +84,7 @@ a{color:var(--az)}
 <div class="cartao"><h3>Blocos de memória lidos por consulta</h3><div class="leg" id="l_bl"></div><svg id="g_bl"></svg></div>
 </div>
 <div class="cartao" style="margin-top:14px"><h3>Quantas vezes mais lento sem estatística, por consulta e número de empresas</h3><table id="calor"></table></div>
+<div class="cartao" style="margin-top:14px"><h3>E a estendida? Quantas vezes mais rápido que a estatística comum</h3><table id="calor_est"></table></div>
 <div class="conclusao">O efeito não é geral: aparece onde o filtro é seletivo e há índice para aproveitar. Nas fichas, não muda quase nada. Em milissegundos, é pequeno.</div>
 </section>
 
@@ -202,7 +203,7 @@ function barras(id,cats,series,{log=false,titulo="",H=280,rot=true}={}){
  cats.forEach((c,i)=>{const x0=55+i*gw+(gw-bw*series.length)/2;
   series.forEach((s,j)=>{const val=s.v[i],y=val>0?Y(val):H-34,cor=s.cores?s.cores[i]:s.c;
    h+=`<rect x="${x0+j*bw+1}" y="${y}" width="${bw-2}" height="${H-34-y}" rx="3" fill="${cor}"><title>${s.n||c}: ${n(val)}</title></rect>`;
-   if(rot&&series.length*cats.length<=14)h+=`<text x="${x0+j*bw+bw/2}" y="${y-4}" text-anchor="middle">${n(val)}</text>`});
+   if(rot&&series.length*cats.length<=15)h+=`<text x="${x0+j*bw+bw/2}" y="${y-4}" text-anchor="middle" ${bw<30?'style="font-size:10px"':""}>${n(val)}</text>`});
   h+=`<text x="${55+i*gw+gw/2}" y="${H-16}" text-anchor="middle">${c}</text>`});
  svg(id,H,h+`<text x="300" y="${H-2}" text-anchor="middle">${titulo}</text>`);
 }
@@ -220,8 +221,9 @@ const tela=(c,t,i)=>D.telas[c+"|"+t][i];
 const NOTAS={
 g_prod:["Parte do tempo total de execução do banco em produção gasta por grupo de consultas.","Uma só consulta, a de alertas de vistorias, domina (73%). As ligadas aos índices da V2 somam menos de 3%."],
 g_cx:["Tempo de 30 execuções da listagem. A caixa é a metade central, o traço preto é a mediana e a linha vai do percentil 5 ao 95. Quanto mais baixo, melhor.","De 1 a 10 empresas, sem estatística fica bem acima. Com 50, a estatística comum empata com a falta dela; só a estendida continua baixa."],
-g_bl:["Quantos blocos (páginas de 8 KB) o banco lê para responder. É o esforço, independente da velocidade da máquina.","Com estatística são 52 blocos até 10 empresas; sem ela, de 299 a 2.387. Com 50 empresas os dois leem 4.092."],
+g_bl:["Quantos blocos (páginas de 8 KB) o banco lê para responder. É o esforço, independente da velocidade da máquina.","Até 10 empresas, com estatística são 52 blocos; sem ela, de 299 a 2.387. Com 50, a comum prevê linhas de menos, escolhe o mesmo caminho de quem não tem estatística e lê 4.092. Só a estendida continua em 53."],
 calor:["Tempo sem estatística dividido pelo tempo com estatística. 1× é sem diferença; quanto mais forte a cor, pior.","O ganho se concentra na primeira página de ocorrências (16 a 37 vezes, até 10 empresas). Nas fichas é quase nulo."],
+calor_est:["Tempo com a estatística comum dividido pelo tempo com a estendida (plano customizado). ≈1× quando o banco escolheu o mesmo caminho nos dois.","A relação que indicamos ajuda onde a comum passa a errar: 1ª página com 50 empresas (42 vezes) e página distante com 5 e 10 (6 a 7 vezes). Nas fichas não muda."],
 g_p2:["Tempo mediano da listagem para cada índice, de 1 a 50 empresas. Linha plana significa que o crescimento não pesa.","Só (tenant, data) fica plana, abaixo de 0,1 ms. As outras sobem a cada empresa."],
 g_p2b:["O mesmo tempo, só no maior cenário. Quanto menor, melhor.","(tenant, data) responde em 0,09 ms, contra 3,7 ms do índice de produção e 13,8 ms sem índice."],
 g_er:["Quantas vezes o banco erra a previsão do número de linhas. 1 é acerto.","Sem estatística erra perto de 200 vezes; com a comum o erro cresce até 42 vezes; com a estendida fica perto de 1."],
@@ -239,8 +241,9 @@ function desenhar(){
  barras("g_prod",["Alertas de vistorias","Ligadas à V2 (<3%)","Demais"],[{v:[73,3,24],c:AZ,cores:[LA,AZ,"#b9b8b3"]}],{titulo:"% do tempo total de execução"});
  const est=[["Sem estatística",LA,"ausente"],["Com estatística",AZ,"atualizada"],["Estendida",VE,"estendida"]];
  leg("l_cx",est);caixas("g_cx",D.emp,est.map(([a,c,k])=>({n:a,c,v:D.caixas[k]})),"empresas no banco (ms)");
- leg("l_bl",est.slice(0,2));barras("g_bl",D.emp,est.slice(0,2).map(([a,c,k])=>({n:a,c,v:D.blocos[k]})),{titulo:"empresas no banco"});
- $("calor").innerHTML=`<tr><th>Consulta</th>${D.emp.map(e=>`<th>${e} emp.</th>`).join("")}</tr>`+D.calor.map(([a,v])=>`<tr><td>${a}</td>${v.map(x=>{const f=Math.min(1,Math.max(0,Math.log(x)/Math.log(40)));return `<td style="background:rgba(235,104,52,${(f*.85).toFixed(2)})">${n(x)}×</td>`}).join("")}</tr>`).join("");
+ leg("l_bl",est);barras("g_bl",D.emp,est.map(([a,c,k])=>({n:a,c,v:D.blocos[k]})),{titulo:"empresas no banco"});
+ const mapa=(id,dados,rgb)=>$(id).innerHTML=`<tr><th>Consulta</th>${D.emp.map(e=>`<th>${e} emp.</th>`).join("")}</tr>`+dados.map(([a,v])=>`<tr><td>${a}</td>${v.map(x=>{if(x==null)return "<td>≈1×</td>";const f=Math.min(1,Math.max(0,Math.log(x)/Math.log(40)));return `<td style="background:rgba(${rgb},${(f*.85).toFixed(2)})">${n(x)}×</td>`}).join("")}</tr>`).join("");
+ mapa("calor",D.calor,"235,104,52");mapa("calor_est",D.calor_est,"27,175,122");
  const idx=[["Sem índice",LA,"sem_indice"],["Produção",AZ,"producao"],["(tenant, unidade, data)",AM,"tenant_unidade_data"],["(tenant, data)",VE,"tenant_data"]];
  leg("l_p2",idx);linhas("g_p2",D.emp,idx.map(([a,c,k])=>({n:a,c,v:D.p2[k]})),{log:true,titulo:"empresas no banco (ms, escala log)"});
  barras("g_p2b",["Sem índice","Produção","(t,u,data)","(t,data)"],[{v:idx.map(i=>D.p2[i[2]][4]),c:AZ,cores:idx.map(i=>i[1])}],{titulo:"tempo mediano em ms"});
