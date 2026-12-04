@@ -1,9 +1,9 @@
 # Estatísticas, índices e escala multi-tenant no banco do Sentinela: um experimento em software real
 
-**Disciplina:** Laboratório de Experimentação de Software (Engenharia de Software, PUC Minas)
-**Professor:** Danilo Maia
-**Dupla:** Yan Araújo e Felipe Vieira
-**Status:** rascunho da Lab05S03 (impacto, categorias revisadas, conclusões e limitações). Versão final na entrega.
+**Disciplina:** Laboratório de Experimentação de Software (Engenharia de Software, PUC Minas)  
+**Professor:** Danilo Maia  
+**Dupla:** Yan Araújo e Felipe Vieira  
+**Entrega:** versão final do Laboratório 05.
 
 ---
 

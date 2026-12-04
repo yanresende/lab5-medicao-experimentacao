@@ -4,7 +4,7 @@ Estudo do efeito dos índices compostos da migração V2 sobre o tempo de execu�
 
 - Proposta da Sprint 1: [PROPOSTA.md](PROPOSTA.md)
 - Resultados da Sprint 2: [analise/RESULTADOS_S02.md](analise/RESULTADOS_S02.md)
-- Documento final (rascunho da Sprint 3): [docs/DOCUMENTO.md](docs/DOCUMENTO.md)
+- Documento final: [docs/DOCUMENTO.pdf](docs/DOCUMENTO.pdf) (fonte em [docs/DOCUMENTO.md](docs/DOCUMENTO.md), gerado com `analise/pdf.py`)
 - Roteiro da apresentação: [docs/APRESENTACAO.md](docs/APRESENTACAO.md)
 - Disciplina: Laboratório de Experimentação de Software, Engenharia de Software (PUC Minas)
 
