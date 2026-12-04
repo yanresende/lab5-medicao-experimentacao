@@ -57,8 +57,9 @@ Rascunho da Lab05S03. Cada slide tem o tempo, quem fala, o que mostrar e a frase
 
 - Gráfico: `analise/graficos/p2_escala.png`.
 - Com o plano genérico do driver Java, o padrão `($1 IS NULL OR unidade_id = $2)` anula os índices que começam por unidade.
-- Só `(tenant_id, data DESC)` fica estável de 1 a 50 empresas: 0,06 a 0,09 ms.
-- **Frase:** "Num banco multi-tenant, o índice tem que começar pela empresa."
+- No plano genérico, só `(tenant_id, data DESC)` fica estável de 1 a 50 empresas: 0,06 a 0,09 ms.
+- No customizado, por unidade, quem fica estável é `(tenant_id, unidade_id, data)`; a estendida recupera `(tenant_id, data)`.
+- **Frase:** "O melhor índice depende de como o banco monta o plano."
 
 ## 7. Erro de estimativa e estatística estendida
 

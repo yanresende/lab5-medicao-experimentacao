@@ -64,13 +64,13 @@ Tempo mediano da listagem de ocorrências de uma unidade (primeira página), de 
 
 Três achados:
 
-1. **Só `(tenant_id, data DESC)` com estatística atualizada mantém o tempo estável** de 1 a 50 empresas, inclusive com plano genérico e para o usuário global da empresa (0,05 a 0,08 ms). Sem estatística, ela perde a vantagem.
+1. **Só `(tenant_id, data DESC)` com estatística atualizada mantém o tempo estável** de 1 a 50 empresas com plano genérico e, para o usuário global da empresa, nos dois modos. Sem estatística, ela perde a vantagem. Em plano customizado, na listagem por unidade, ela sobe para 3,9 ms com 50 empresas, e `(tenant_id, unidade_id, data)` fica em 0,07 ms.
 2. **Com plano genérico, o índice da V2 não serve para nada.** A configuração `v2` em modo genérico teve o mesmo tempo de `sem_indice` (cerca de 14 ms com 50 empresas). O padrão `($2 IS NULL OR unidade_id = $3)` impede o uso do índice que começa por `unidade_id` quando o plano é genérico, o que confirma a hipótese levantada na proposta.
 3. **Achado inesperado: mesmo com estatística, o erro de estimativa cresce com o número de empresas.** A mediana de linhas reais sobre estimadas foi 0,9 com 1 empresa, 4,5 com 5, 10 com 10 e 48 com 50, ou seja, cerca de N. A explicação mais provável é que o planejador trata `tenant_id` e `unidade_id` como independentes, quando cada unidade pertence a uma única empresa. Ele multiplica as duas seletividades e subestima as linhas por um fator próximo do número de empresas. Com 50 empresas isso leva o planejador a abandonar o `Index Scan` mesmo com estatística (3,62 ms). Um teste natural para a Sprint 3 é a estatística estendida do PostgreSQL (`CREATE STATISTICS ... (dependencies) ON tenant_id, unidade_id`).
 
 **Tempo absoluto:** em todas as configurações com índice, o tempo ficou abaixo de 5 ms mesmo com 50 empresas (400 mil linhas por tabela), e abaixo de 3 ms na escala prevista pelo sistema (2 a 5 empresas). Nenhuma listagem chegou perto do limiar de 100 ms. O problema é de **robustez do plano** (cai de 0,05 para 1 a 4 ms conforme a estatística e o modo de plano), não de lentidão perceptível hoje.
 
-**Leitura:** H1 (P2) é sustentada em parte. O tempo cresce com o número de empresas em todas as configurações menos `tenant_data` com estatística. As configurações com `tenant_id` na frente só ficam estáveis quando a estatística existe.
+**Leitura:** H1 (P2) é sustentada em parte. O tempo cresce com o número de empresas em todas as configurações menos, conforme o modo de plano, `tenant_data` (genérico) e `tenant_unidade_data` (customizado), ambas com estatística. As configurações com `tenant_id` na frente só ficam estáveis quando a estatística existe.
 
 ## 5. P3: consulta de alertas de vistorias
 

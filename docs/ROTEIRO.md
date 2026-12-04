@@ -22,7 +22,8 @@ Citar a classificação e que a P4 é exploratória.
 "Grande em proporção, pequeno em milissegundos."
 
 ## 5. P2, escala (0:50, Felipe)
-"Só o índice por empresa e data fica estável até 50 empresas. Os outros crescem junto com o banco."
+"A pergunta é: a listagem continua rápida quando entram mais empresas? 'Índices de hoje' é o que o sistema tem agora, recriado no nosso ambiente. No plano genérico, só (empresa, data) fica estável. No customizado, quem fica estável é (empresa, unidade, data). O melhor índice depende do plano. Com a estatística estendida, (empresa, data) fica rápido nos dois."
+Se perguntarem a diferença: genérico é um plano reaproveitado; customizado é montado a cada execução. Não testamos os dois índices juntos.
 
 ## 6. Estimativa (0:45, Yan)
 "Mesmo com estatística, o banco erra mais a cada empresa, porque não sabe que cada unidade pertence a uma só. A estatística estendida corrige, mas só no plano customizado."

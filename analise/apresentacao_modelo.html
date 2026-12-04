@@ -89,13 +89,15 @@ a{color:var(--az)}
 </section>
 
 <section data-t="P2 Escala">
-<h1>P2: só um índice mantém o tempo estável</h1>
-<p class="sub">Plano genérico (o que o driver Java passa a usar), estatística atualizada, de 1 a 50 empresas.</p>
+<h1>P2: o melhor índice depende de como o banco monta o plano</h1>
+<p class="sub">A listagem continua rápida quando entram mais empresas? Listagem de ocorrências, estatística atualizada, tempo mediano em ms, escala logarítmica.</p>
+<div class="leg" id="l_p2"></div>
 <div class="grade">
-<div class="cartao"><h3>Tempo conforme entram empresas</h3><div class="leg" id="l_p2"></div><svg id="g_p2"></svg></div>
-<div class="cartao"><h3>Com 50 empresas</h3><svg id="g_p2b"></svg></div>
+<div class="cartao"><h3>Plano genérico (um plano reaproveitado)</h3><svg id="g_p2"></svg></div>
+<div class="cartao"><h3>Plano customizado (um plano por execução)</h3><svg id="g_p2c"></svg></div>
 </div>
-<div class="conclusao">Num banco compartilhado, o índice precisa começar pela empresa e servir à ordenação: (tenant_id, data).</div>
+<div class="cartao" style="margin-top:14px;max-width:820px;margin-left:auto;margin-right:auto"><h3>Com 50 empresas, os dois lados a lado</h3><div class="leg" id="l_p2b"></div><svg id="g_p2b"></svg></div>
+<div class="conclusao">O melhor índice muda com o plano: (empresa, data) vence no genérico e (empresa, unidade, data) no customizado. Com a estatística estendida, (empresa, data) também fica rápido no customizado (0,10 ms com 50 empresas).</div>
 </section>
 
 <section data-t="Estimativa">
@@ -165,7 +167,7 @@ a{color:var(--az)}
 <li>Aumentar o pool de conexões.</li>
 <li>Corrigir a instalação em banco vazio (migração V97).</li>
 <li>Rodar ANALYZE após migrações.</li>
-<li>Criar índice (tenant_id, data) e em vistoria_visitas.</li>
+<li>Criar índice (tenant_id, data), com estatística estendida, e índice em vistoria_visitas.</li>
 <li>Próximos alvos: fichas, sites e alertas sem cache.</li></ol></div>
 <div class="cartao"><h3>Limites do estudo</h3><ul>
 <li>Dados fictícios e volumes que nós definimos.</li>
@@ -224,8 +226,9 @@ g_cx:["Tempo de 30 execuções da listagem. A caixa é a metade central, o traç
 g_bl:["Quantos blocos (páginas de 8 KB) o banco lê para responder. É o esforço, independente da velocidade da máquina.","Até 10 empresas, com estatística são 52 blocos; sem ela, de 299 a 2.387. Com 50, a comum prevê linhas de menos, escolhe o mesmo caminho de quem não tem estatística e lê 4.092. Só a estendida continua em 53."],
 calor:["Tempo sem estatística dividido pelo tempo com estatística. 1× é sem diferença; quanto mais forte a cor, pior.","O ganho se concentra na primeira página de ocorrências (16 a 37 vezes, até 10 empresas). Nas fichas é quase nulo."],
 calor_est:["Tempo com a estatística comum dividido pelo tempo com a estendida (plano customizado). ≈1× quando o banco escolheu o mesmo caminho nos dois.","A relação que indicamos ajuda onde a comum passa a errar: 1ª página com 50 empresas (42 vezes) e página distante com 5 e 10 (6 a 7 vezes). Nas fichas não muda."],
-g_p2:["Tempo mediano da listagem para cada índice, de 1 a 50 empresas. Linha plana significa que o crescimento não pesa.","Só (tenant, data) fica plana, abaixo de 0,1 ms. As outras sobem a cada empresa."],
-g_p2b:["O mesmo tempo, só no maior cenário. Quanto menor, melhor.","(tenant, data) responde em 0,09 ms, contra 3,7 ms do índice de produção e 13,8 ms sem índice."],
+g_p2:["O banco monta um plano e o reaproveita para qualquer unidade. Linha plana significa que o crescimento não pesa.","Só (empresa, data) fica plana, abaixo de 0,1 ms. Os índices de hoje vão de 0,8 para 3,7 ms."],
+g_p2c:["O banco monta um plano olhando a unidade pedida. Mesmas consultas e índices.","(empresa, unidade, data) fica plana, perto de 0,07 ms. Os índices de hoje vão bem até 10 empresas e sobem para 3,6 ms com 50."],
+g_p2b:["O último ponto das duas linhas, para cada opção de índice.","As duas propostas se invertem: (empresa, data) faz 0,09 no genérico e 3,9 no customizado; (empresa, unidade, data), 3,9 e 0,07."],
 g_er:["Quantas vezes o banco erra a previsão do número de linhas. 1 é acerto.","Sem estatística erra perto de 200 vezes; com a comum o erro cresce até 42 vezes; com a estendida fica perto de 1."],
 g_p3:["Tempo mediano da consulta de alertas conforme o volume de vistorias. Cada linha da grade vale 10 vezes a anterior.","Sem índice, vai de 2,6 ms a mais de 1 s. Com índice fica em até 11 ms. A reescrita, mesmo sem índice, ajuda muito nos volumes grandes e pouco nos pequenos."],
 g_lat:["p95: 95% das respostas chegaram em até esse tempo. Escala logarítmica; quanto menor, melhor.","Até 50 usuários todos ficam abaixo de 3 s. Com 100, só o cenário de 5 anos dispara para 31 s."],
@@ -244,9 +247,12 @@ function desenhar(){
  leg("l_bl",est);barras("g_bl",D.emp,est.map(([a,c,k])=>({n:a,c,v:D.blocos[k]})),{titulo:"empresas no banco"});
  const mapa=(id,dados,rgb)=>$(id).innerHTML=`<tr><th>Consulta</th>${D.emp.map(e=>`<th>${e} emp.</th>`).join("")}</tr>`+dados.map(([a,v])=>`<tr><td>${a}</td>${v.map(x=>{if(x==null)return "<td>≈1×</td>";const f=Math.min(1,Math.max(0,Math.log(x)/Math.log(40)));return `<td style="background:rgba(${rgb},${(f*.85).toFixed(2)})">${n(x)}×</td>`}).join("")}</tr>`).join("");
  mapa("calor",D.calor,"235,104,52");mapa("calor_est",D.calor_est,"27,175,122");
- const idx=[["Sem índice",LA,"sem_indice"],["Produção",AZ,"producao"],["(tenant, unidade, data)",AM,"tenant_unidade_data"],["(tenant, data)",VE,"tenant_data"]];
- leg("l_p2",idx);linhas("g_p2",D.emp,idx.map(([a,c,k])=>({n:a,c,v:D.p2[k]})),{log:true,titulo:"empresas no banco (ms, escala log)"});
- barras("g_p2b",["Sem índice","Produção","(t,u,data)","(t,data)"],[{v:idx.map(i=>D.p2[i[2]][4]),c:AZ,cores:idx.map(i=>i[1])}],{titulo:"tempo mediano em ms"});
+ const idx=[["Sem índice",LA,"sem_indice"],["Índices de hoje",AZ,"producao"],["(empresa, unidade, data)",AM,"tenant_unidade_data"],["(empresa, data)",VE,"tenant_data"]];
+ leg("l_p2",idx);
+ for(const [id,k] of [["g_p2","p2"],["g_p2c","p2c"]])linhas(id,D.emp,idx.map(([a,c,q])=>({n:a,c,v:D[k][q]})),{log:true,titulo:"empresas no banco"});
+ const modos=[["Genérico","#8a8984","p2"],["Customizado","#3b3a37","p2c"]];
+ leg("l_p2b",modos);
+ barras("g_p2b",["Sem índice","Índices de hoje","(emp., unid., data)","(emp., data)"],modos.map(([a,c,k])=>({n:a,c,v:idx.map(i=>D[k][i[2]][4])})),{log:true,titulo:"ms, escala log; menor é melhor"});
  leg("l_er",est);linhas("g_er",D.emp,est.map(([a,c,k])=>({n:a,c,v:D.erro[k]})),{log:true,titulo:"empresas no banco (vezes)"});
  const p3=[["Original, sem índice",LA],["Original, com índice",AZ],["Reescrita",VE]];
  leg("l_p3",p3);barras("g_p3",["350 (hoje)","1.000","8.000","8.000 × 5 emp."],p3.map(([a,c],i)=>({n:a,c,v:D.p3[i]})),{log:true,titulo:"vistorias no banco (ms)",H:260});

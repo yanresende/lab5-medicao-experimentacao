@@ -11,7 +11,7 @@
 
 O Sentinela é um sistema de gestão operacional de segurança em produção, que está migrando de uma empresa por deploy para várias empresas (tenants) no mesmo banco PostgreSQL. Uma coleta única e só de leitura em produção mostrou que as 65 colunas `tenant_id` criadas pela migração V76 **nunca receberam estatística**, e que por isso o planejador errava a estimativa de linhas por 200 vezes e deixava de usar os índices da V2. Reproduzimos o banco numa réplica local com dados sintéticos e medimos, em cerca de 70 mil execuções de consulta (Matrizes A, B e C), o efeito da estatística, de cinco configurações de índices e do número de empresas (1 a 50) no tempo das listagens, além de um estudo de caso da consulta que consome 73% do tempo do banco.
 
-Principais resultados: (1) sem estatística, as listagens seletivas ficam **16 a 37 vezes mais lentas** (de 0,05 ms para até 2,3 ms), mas continuam muito abaixo do limiar de percepção; (2) só o índice `(tenant_id, data DESC)` com estatística mantém o tempo **estável de 1 a 50 empresas**, inclusive com o plano genérico usado pelo driver Java; (3) mesmo com estatística, o erro de estimativa cresce na proporção do número de empresas, e a **estatística estendida** entre `tenant_id` e `unidade_id` corrige esse erro e devolve o `Index Scan` com 50 empresas (de 3,6 para 0,09 ms), mas só no plano customizado; (4) a consulta de alertas de vistorias **cresce quase ao quadrado** sem índice (742 ms com 8.000 vistorias) e cai 55 vezes com o índice proposto. Nas consultas isoladas, o impacto para o usuário é pequeno hoje.
+Principais resultados: (1) sem estatística, as listagens seletivas ficam **16 a 37 vezes mais lentas** (de 0,05 ms para até 2,3 ms), mas continuam muito abaixo do limiar de percepção; (2) em plano genérico, só o índice `(tenant_id, data DESC)` com estatística mantém o tempo **estável de 1 a 50 empresas** (o genérico é o que o driver Java passa a usar); (3) mesmo com estatística, o erro de estimativa cresce na proporção do número de empresas, e a **estatística estendida** entre `tenant_id` e `unidade_id` corrige esse erro e devolve o `Index Scan` com 50 empresas (de 3,6 para 0,09 ms), mas só no plano customizado; (4) a consulta de alertas de vistorias **cresce quase ao quadrado** sem índice (742 ms com 8.000 vistorias) e cai 55 vezes com o índice proposto. Nas consultas isoladas, o impacto para o usuário é pequeno hoje.
 
 Por fim, rodamos o sistema completo sob carga na escala de 26 estados (seção 8): com 5 anos de dados, 100 usuários simultâneos levam o p95 a 31 s, e paginação mais um pool maior de conexões o reduzem a 1,9 s.
 
@@ -67,7 +67,7 @@ Hipóteses e resultado (α = 0,05, Mann-Whitney com correção de Holm; detalhes
 | Hipótese | Resultado |
 |---|---|
 | H1 (P1): sem estatística, o erro de estimativa é grande, o plano usa o índice de tenant e o tempo é maior | **Sustentada** nas listagens seletivas. 34 de 150 comparações significativas, todas no sentido previsto. |
-| H1 (P2): o tempo cresce com as empresas em `producao` sem estatística, e fica estável com `tenant_id` na frente e estatística | **Sustentada em parte.** Só `(tenant_id, data)` ficou estável; `(tenant_id, unidade_id, data)` não ficou em plano genérico. |
+| H1 (P2): o tempo cresce com as empresas em `producao` sem estatística, e fica estável com `tenant_id` na frente e estatística | **Sustentada em parte.** Em plano genérico, só `(tenant_id, data)` ficou estável. Em plano customizado, na listagem por unidade, só `(tenant_id, unidade_id, data)` ficou. |
 | H1 (P3): o índice reduz o tempo da consulta de vistorias, e a razão cresce com o volume | **Sustentada.** 24 de 24 comparações significativas, razão mediana de 55 vezes. |
 | H1 (P3b): a reescrita sem índice é pelo menos tão rápida quanto a original com índice | **Não sustentada** até 8.000 vistorias; só com 5 empresas a reescrita foi mais rápida. |
 
@@ -129,6 +129,8 @@ Diferença das medianas (sem menos com estatística), com IC de 95% por bootstra
 ![P2](../analise/graficos/p2_escala.png)
 
 Com o plano genérico (o que o driver JDBC passa a usar depois de 5 execuções), o padrão `($2 IS NULL OR unidade_id = $3)` impede o uso de qualquer índice que comece por `unidade_id`. A configuração de produção e a candidata `(tenant_id, unidade_id, data)` crescem de 0,8 para 3,7 ms; sem índice, chega a 14 ms. **Só `(tenant_id, data DESC)` fica estável (0,06 a 0,09 ms)**, porque serve à consulta com ou sem o filtro de unidade. Sem estatística, ela também perde a vantagem.
+
+Em plano customizado o resultado da listagem por unidade se inverte: com 50 empresas, `(tenant_id, unidade_id, data)` fica em 0,07 ms e `(tenant_id, data)` sobe para 3,9 ms. Com a estatística estendida (seção 7.4), `(tenant_id, data)` volta a 0,10 ms.
 
 Regressão do tempo sobre log2 do número de empresas (listagem da unidade 1, primeira página, plano genérico, estatística atualizada). A inclinação é o acréscimo em ms a cada vez que o número de empresas dobra:
 
@@ -266,7 +268,7 @@ Ordenadas pelo custo e pelo efeito medido:
 
 1. **Rodar `ANALYZE` depois de migrações que adicionam colunas filtradas pelo Hibernate**, e antes de cada empresa nova entrar. Custo quase nulo, corrige a P1 inteira.
 2. **Criar o índice `(tenant_id, vistoria_id, data_visita)` em `vistoria_visitas`**, ou adotar a reescrita da consulta de alertas (resultado equivalente conferido). Previne o crescimento quadrático.
-3. **Avaliar `(tenant_id, data DESC)` nas listagens principais.** Foi a única configuração estável de 1 a 50 empresas nos dois modos de plano.
+3. **Avaliar `(tenant_id, data DESC)` nas listagens principais.** Em plano genérico, foi a única configuração estável de 1 a 50 empresas. Em plano customizado, na listagem por unidade, precisa da estatística estendida (item 4) para continuar estável com 50 empresas.
 4. **Criar a estatística estendida `(dependencies)` em `tenant_id` e `unidade_id`** quando o sistema passar de algumas empresas. Custo baixo (um objeto de estatística por tabela) e corrige o erro de estimativa que cresce com as empresas, mas só ajuda no plano customizado; não substitui o índice `(tenant_id, data DESC)`.
 5. **Investigar os 491 ms da consulta de vistorias em produção** com `EXPLAIN (ANALYZE, BUFFERS)` no próprio servidor, já que a réplica descartou a falta de índice como causa no volume atual.
 

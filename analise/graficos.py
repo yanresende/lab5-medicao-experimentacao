@@ -124,7 +124,7 @@ def grafico_p2(a: pd.DataFrame, tabela: list) -> None:
     ax.yaxis.set_major_formatter(FuncFormatter(ms))
     ax.set_ylabel("Tempo mediano de execução")
     ax.set_xlim(0.8, 65)
-    ax.set_title("P2: só (tenant_id, data) fica estável de 1 a 50 empresas")
+    ax.set_title("P2, plano genérico: só (tenant_id, data) fica estável")
     ax.legend(loc="upper left")
     salvar(fig, "p2_escala.png",
            "Listagem de ocorrências da unidade 1, primeira página, plano genérico (o do driver Java), "

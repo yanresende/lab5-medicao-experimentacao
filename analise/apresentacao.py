@@ -53,6 +53,9 @@ def main() -> None:
     med = gen.groupby(["condicao", "empresas"]).tempo_exec_ms.median()
     d["p2"] = {c: [round(float(med[c][n]), 4) for n in EMP]
                for c in ("sem_indice", "producao", "tenant_unidade_data", "tenant_data")}
+    cus = base[(base.modo_plano == "custom") & (base.estatistica_tenant == "atualizada")]
+    med_c = cus.groupby(["condicao", "empresas"]).tempo_exec_ms.median()
+    d["p2c"] = {c: [round(float(med_c[c][n]), 4) for n in EMP] for c in d["p2"]}
 
     sem = base[(base.condicao == "sem_indice") & (base.modo_plano == "custom") & (base.linhas_estimadas > 0)].copy()
     sem["erro"] = sem.linhas_reais_no_scan / sem.linhas_estimadas
