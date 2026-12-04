@@ -86,6 +86,13 @@ Rascunho da Lab05S03. Cada slide tem o tempo, quem fala, o que mostrar e a frase
 - Dados sintéticos, sem concorrência, sem RLS, tempo do banco não é latência percebida, efeito de sessão na Matriz C.
 - Conclusão: o mecanismo (estatística → estimativa → plano → tempo) foi demonstrado e reproduz o de produção. O impacto hoje é pequeno; o risco está na escala.
 
+## Slides novos (P4), entre o 8 e o 9
+
+São 12 slides agora: gastem cerca de 50 s em cada, e encurtem os slides 1 a 4.
+
+- **26 estados (Yan):** sistema completo sob carga; com 5 anos de dados, 100 usuários levam o p95 a 31 s.
+- **Causa e correção (Yan):** 84 MB por resposta, 717 consultas e 10 conexões; com paginação e pool de 30, 1,9 s e zero erros.
+
 ## Perguntas prováveis do professor
 
 - **Por que Mann-Whitney e não Wilcoxon pareado?** As condições comparadas vêm de execuções diferentes, então as amostras são independentes.

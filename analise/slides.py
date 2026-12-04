@@ -1,4 +1,4 @@
-"""Gera docs/APRESENTACAO.pptx (10 slides, roteiro de docs/APRESENTACAO.md).
+"""Gera docs/APRESENTACAO.pptx (12 slides, roteiro de docs/APRESENTACAO.md).
 
 Uso:
     python analise/slides.py
@@ -70,6 +70,20 @@ SLIDES = [
       "Reescrita também resolve, sem depender do índice",
       "Os 491 ms de produção não foram reproduzidos"], "p3_vistorias.png",
      "Previne o problema de amanhã, não explica o de hoje."),
+    ("P4: e se for para os 26 estados?", "Yan",
+     ["Sistema completo rodando local, com carga",
+      "2 e 26 estados com 1 ano: aguenta 200 usuários (p95 de 2 a 4 s)",
+      "26 estados, 5 anos: 100 usuários = p95 de 31 s e erros",
+      "O limite vem do volume acumulado",
+      "Máquina local, não é a Railway"], "carga_limite.png",
+     "Achamos o ponto em que o sistema para de responder."),
+    ("P4: a causa e a correção", "Yan",
+     ["Passagens devolvem 84 MB e fazem 717 consultas",
+      "Só 10 conexões com o banco",
+      "Com as duas correções, 100 usuários: 31 s para 1,9 s",
+      "Erros: 38 para 0",
+      "200 usuários ainda estoura"], "carga_correcoes.png",
+     "Paginar e abrir mais conexões, antes de expandir."),
     ("Impacto e recomendações", "Felipe",
      ["Hoje: imperceptível nas listagens (milissegundos)",
       "2 a 5 empresas: abaixo de 100 ms, mas com plano instável",
@@ -77,10 +91,11 @@ SLIDES = [
       "2. Índice em vistoria_visitas ou reescrita da consulta",
       "3. Índice (tenant_id, data DESC) nas listagens",
       "4. Estatística estendida (tenant_id, unidade_id)",
-      "5. Investigar os 491 ms em produção"], None,
+      "5. Para 26 estados: paginar e ampliar o pool",
+      "6. Investigar os 491 ms em produção"], None,
      "O risco está na escala, não no volume de hoje."),
     ("Ameaças, limitações e conclusão", "Felipe",
-     ["Dados sintéticos; uma consulta por vez; sem RLS",
+     ["Dados sintéticos; carga numa máquina só; sem RLS",
       "Tempo do banco não é a latência percebida",
       "Matriz C rodou em outra sessão (5 a 10% mais lenta)",
       "Um sistema, um SGBD, uma foto de produção",
@@ -116,7 +131,7 @@ def main() -> int:
         else:
             texto(s, 0.6, 1.6, 12.1, 4.6, topicos, 22, TEXTO)
         texto(s, 0.6, 6.35, 11.2, 0.8, [frase], 20, AZUL, True)
-        texto(s, 12.1, 6.9, 1.0, 0.4, [f"{n}/10"], 12, TEXTO_2)
+        texto(s, 12.1, 6.9, 1.0, 0.4, [f"{n}/{len(SLIDES)}"], 12, TEXTO_2)
         s.notes_slide.notes_text_frame.text = f"Fala: {quem}. {frase}"
     destino = RAIZ / "docs" / "APRESENTACAO.pptx"
     deck.save(destino)

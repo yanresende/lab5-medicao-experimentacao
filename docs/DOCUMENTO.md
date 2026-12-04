@@ -11,7 +11,9 @@
 
 O Sentinela é um sistema de gestão operacional de segurança em produção, que está migrando de uma empresa por deploy para várias empresas (tenants) no mesmo banco PostgreSQL. Uma coleta única e só de leitura em produção mostrou que as 65 colunas `tenant_id` criadas pela migração V76 **nunca receberam estatística**, e que por isso o planejador errava a estimativa de linhas por 200 vezes e deixava de usar os índices da V2. Reproduzimos o banco numa réplica local com dados sintéticos e medimos, em cerca de 70 mil execuções de consulta (Matrizes A, B e C), o efeito da estatística, de cinco configurações de índices e do número de empresas (1 a 50) no tempo das listagens, além de um estudo de caso da consulta que consome 73% do tempo do banco.
 
-Principais resultados: (1) sem estatística, as listagens seletivas ficam **17 a 39 vezes mais lentas** (de 0,05 ms para até 2,3 ms), mas continuam muito abaixo do limiar de percepção; (2) só o índice `(tenant_id, data DESC)` com estatística mantém o tempo **estável de 1 a 50 empresas**, inclusive com o plano genérico usado pelo driver Java; (3) mesmo com estatística, o erro de estimativa cresce na proporção do número de empresas, e a **estatística estendida** entre `tenant_id` e `unidade_id` corrige esse erro e devolve o `Index Scan` com 50 empresas (de 3,6 para 0,09 ms), mas só no plano customizado; (4) a consulta de alertas de vistorias **cresce quase ao quadrado** sem índice (742 ms com 8.000 vistorias) e cai 55 vezes com o índice proposto. O impacto para o usuário é pequeno hoje; o risco está na robustez do plano quando a segunda empresa entrar e no crescimento da consulta de vistorias.
+Principais resultados: (1) sem estatística, as listagens seletivas ficam **17 a 39 vezes mais lentas** (de 0,05 ms para até 2,3 ms), mas continuam muito abaixo do limiar de percepção; (2) só o índice `(tenant_id, data DESC)` com estatística mantém o tempo **estável de 1 a 50 empresas**, inclusive com o plano genérico usado pelo driver Java; (3) mesmo com estatística, o erro de estimativa cresce na proporção do número de empresas, e a **estatística estendida** entre `tenant_id` e `unidade_id` corrige esse erro e devolve o `Index Scan` com 50 empresas (de 3,6 para 0,09 ms), mas só no plano customizado; (4) a consulta de alertas de vistorias **cresce quase ao quadrado** sem índice (742 ms com 8.000 vistorias) e cai 55 vezes com o índice proposto. Nas consultas isoladas, o impacto para o usuário é pequeno hoje.
+
+Por fim, rodamos o sistema completo sob carga na escala de 26 estados (seção 8): com 5 anos de dados, 100 usuários simultâneos levam o p95 a 31 s, e paginação mais um pool maior de conexões o reduzem a 1,9 s.
 
 ## 1. Introdução
 
@@ -41,7 +43,7 @@ Combinamos três caminhos do enunciado:
 
 | Categoria | Classificação | O que mudou desde a proposta |
 |---|---|---|
-| Natureza | Aplicada | Confirmada. Os resultados viraram recomendações de operação para o próprio sistema (seção 10). |
+| Natureza | Aplicada | Confirmada. Os resultados viraram recomendações de operação para o próprio sistema (seção 11). |
 | Objetivos | Explicativa, com componente descritiva | Confirmada e reforçada. Os dados explicam o mecanismo (estatística → estimativa → plano → tempo), e o plano escolhido foi registrado em cada medição. |
 | Abordagem | Quantitativa | Confirmada. Uma parte qualitativa pequena apareceu: a leitura dos planos para explicar anomalias (o `Nested Loop` da reescrita). |
 | Procedimentos | Experimento controlado em laboratório, calibrado por observação única de produção | Ajustada. A calibração reproduziu o plano e o erro de estimativa, mas **não** o tempo da consulta de vistorias. A parte observacional serve de motivação e calibração parcial, não de estudo de caso completo. |
@@ -181,7 +183,62 @@ Sem índice, de 1.000 para 8.000 vistorias (8 vezes mais linhas) a consulta fico
 
 O índice poupa, na unidade 1, 2,4 ms com 350 vistorias (IC 95%: 2,1 a 2,7), 14,8 ms com 1.000 (14,5 a 14,9), 739 ms com 8.000 (736 a 742) e 1.165 ms com 8.000 × 5 empresas (1.160 a 1.169).
 
-## 8. Ameaças à validade
+## 8. P4: o sistema completo sob carga, na escala de 26 estados
+
+**Pergunta:** com o Sentinela inteiro rodando, quantos usuários simultâneos ele aguenta quando for aplicado nos 26 estados, o que estoura primeiro e quanto as correções devolvem? Esta parte é **exploratória**: foi acrescentada depois das P1 a P3, sem hipótese registrada antes.
+
+### 8.1 Método
+
+- Backend real (Spring Boot) com as migrações reais até a V105 e PostgreSQL 17 em Docker, numa máquina de 16 núcleos e 16 GB. Dados fictícios a partir do seed do projeto.
+- Cenários: uma empresa com uma unidade por estado. Volume por estado de cerca de metade do de produção (4.000 fichas, 500 ocorrências, 175 vistorias). `5 anos` multiplica o volume por 5 (520 mil fichas, banco de 347 MB). São **premissas**, não previsão.
+- Usuários simultâneos com perfil global, cada um abrindo uma tela a cada 5 s em média (alertas, painel, fichas, ocorrências e vistorias), por 30 a 45 s por nível.
+- Métricas: p95 do tempo de resposta, requisições por segundo, erros e tamanho da resposta.
+
+### 8.2 O limite
+
+![Limite](../analise/graficos/carga_limite.png)
+
+| Cenário | p95 com 100 usuários | p95 com 200 usuários | Erros |
+|---|---|---|---|
+| 2 estados, 1 ano | 0,9 s | 2,3 s | 0 |
+| 26 estados, 1 ano | 1,0 s | 3,7 s | 0 |
+| 26 estados, 5 anos | 31 s | 42 s | 38 e 108 |
+
+O sistema não quebra pelo número de estados em si, e sim pelo **volume acumulado**: com 5 anos de dados, entre 50 e 100 usuários ele deixa de responder.
+
+### 8.3 O que estoura
+
+| Resposta | 2 estados | 26 estados, 1 ano | 26 estados, 5 anos |
+|---|---|---|---|
+| Passagens (`/api/vistorias/visitas`) | 1,3 MB | 16,8 MB | 84 MB, 1,6 s |
+| Lista de sites (`/api/vistorias`) | 0,6 MB | 7,7 MB | 39 MB, 0,5 s |
+
+(Tamanho sem compressão.) Os logs do próprio sistema mostram as duas causas:
+
+1. **Listagens sem paginação**, e a de passagens dispara **717 consultas** numa chamada (N+1).
+2. **Pool de 10 conexões** (padrão): até 91 requisições esperando e `Connection is not available` após 30 s.
+
+### 8.4 Efeito das correções (26 estados, 5 anos)
+
+![Correções](../analise/graficos/carga_correcoes.png)
+
+| Configuração, 100 usuários | p95 | req/s | Erros |
+|---|---|---|---|
+| Atual | 31,1 s | 6,1 | 38 |
+| Pool de 30 conexões | 18,0 s | 6,9 | 0 |
+| Paginação de 50 itens | 3,3 s | 15,8 | 0 |
+| Paginação e pool de 30 | **1,9 s** | **16,8** | **0** |
+
+Com a paginação, a resposta de passagens cai de 84 MB para 0,1 MB. **Com 200 usuários o sistema ainda estoura** mesmo com as duas correções (54 erros). Os candidatos a próximo gargalo são a listagem de fichas (0,8 s), a lista de sites sem paginação (7,7 MB) e o cálculo dos alertas sem cache (1,8 a 2,9 s), ainda não testados.
+
+### 8.5 Ressalvas
+
+- Gerador de carga, aplicação e banco na mesma máquina: os números **não são os da Railway**. O que se transfere é a causa e a ordem do efeito.
+- Uma execução por nível (a configuração atual foi rodada duas vezes: p95 de 34 e 31 s com 100 usuários).
+- A paginação é um protótipo: o front hoje espera a lista inteira e precisaria ser adaptado.
+- Instalação em banco vazio **falha na migração V97**; o laboratório precisou de ajuste manual. Corrigir antes de instalar um ambiente novo.
+
+## 9. Ameaças à validade
 
 | Tipo | Ameaça | Como foi tratada | O que sobra |
 |---|---|---|---|
@@ -191,19 +248,19 @@ O índice poupa, na unidade 1, 2,4 ms com 350 vistorias (IC 95%: 2,1 a 2,7), 14,
 | Construto | Uma consulta por vez, sem concorrência; sem RLS (Fase 3) | Declarado | Custos de contenção e de RLS ficam de fora |
 | Externa | Um sistema, um SGBD, empresas sintéticas iguais | A dependência perfeita entre empresa e unidade é do modelo do Sentinela, não do gerador | Tempos absolutos não se generalizam; a direção dos efeitos sim |
 
-## 9. Impacto
+## 10. Impacto
 
-### 9.1 Hoje (1 empresa, até 8 mil linhas)
+### 10.1 Hoje (1 empresa, até 8 mil linhas)
 
 - **Listagens:** a falta de estatística custa de 0,8 a 1 ms por listagem na réplica. Em produção o mesmo plano levou 7 ms contra 3,9 ms antes da Fase 2, num servidor que roda cerca de 7 vezes mais devagar que a réplica no mesmo plano. Os índices da V2 tinham 3.740 e 1.587 varreduras acumuladas na coleta. Mesmo supondo que todas fossem do plano ruim, o custo total é de alguns segundos de banco, **imperceptível para o usuário**.
 - **Consulta de vistorias:** 426 chamadas a 491,5 ms somam cerca de 209 s de banco no mesmo período, 73% do tempo total. Esse é o maior custo atual, mas a réplica mostrou que, com 351 vistorias, **a falta de índice não explica** esse tempo. A causa fica em aberto.
 
-### 9.2 Na escala prevista (2 a 5 empresas)
+### 10.2 Na escala prevista (2 a 5 empresas)
 
 - **Listagens:** sem `ANALYZE`, o tempo sobe de 0,05 para 1,2 a 1,6 ms na réplica. Continua abaixo do limiar de 100 ms usado como referência (SLI: tempo por listagem). O impacto é de **robustez**: o plano muda de forma brusca conforme a estatística e o modo de plano, e com 50 empresas cai para 3 a 4 ms mesmo com estatística.
 - **Consulta de vistorias:** é a que pode virar problema perceptível. O crescimento quase quadrático leva a 742 ms com 8.000 vistorias numa empresa e a 1,2 s com 5 empresas, na réplica. Com o índice ou a reescrita, fica abaixo de 12 ms em todos os volumes.
 
-## 10. Recomendações para o Sentinela
+## 11. Recomendações para o Sentinela
 
 Ordenadas pelo custo e pelo efeito medido:
 
@@ -213,9 +270,15 @@ Ordenadas pelo custo e pelo efeito medido:
 4. **Criar a estatística estendida `(dependencies)` em `tenant_id` e `unidade_id`** quando o sistema passar de algumas empresas. Custo baixo (um objeto de estatística por tabela) e corrige o erro de estimativa que cresce com as empresas, mas só ajuda no plano customizado; não substitui o índice `(tenant_id, data DESC)`.
 5. **Investigar os 491 ms da consulta de vistorias em produção** com `EXPLAIN (ANALYZE, BUFFERS)` no próprio servidor, já que a réplica descartou a falta de índice como causa no volume atual.
 
+Para a expansão aos 26 estados (P4):
+
+6. **Paginar as listagens de vistorias e passagens** e eliminar o N+1. É o maior ganho medido.
+7. **Aumentar o pool de conexões**, respeitando o limite de conexões do PostgreSQL contratado.
+8. **Corrigir a instalação em banco vazio** (migração V97) e repetir o teste de carga num ambiente igual ao de produção.
+
 Nenhuma dessas mudanças foi aplicada em produção por este trabalho.
 
-## 11. Conclusões
+## 12. Conclusões
 
 1. A falta de estatística em `tenant_id`, efeito colateral de uma migração, muda o plano das listagens e as deixa de 17 a 39 vezes mais lentas. O custo absoluto é pequeno hoje, mas o mecanismo é o mesmo que a produção mostrou.
 2. Com plano genérico, o padrão `($1 IS NULL OR unidade_id = $2)` anula os índices que começam por unidade. Para um sistema multi-tenant, o índice que acompanha o crescimento é o que começa por `tenant_id` e serve à ordenação.
@@ -223,16 +286,18 @@ Nenhuma dessas mudanças foi aplicada em produção por este trabalho.
 4. A consulta de alertas de vistorias é o maior risco de desempenho do sistema: cresce quase ao quadrado sem índice, e tanto o índice quanto a reescrita resolvem.
 5. A réplica reproduziu os planos de produção, mas não o tempo da consulta de vistorias. Por isso as conclusões sobre produção são sobre o mecanismo e a direção dos efeitos, não sobre os milissegundos.
 
-## 12. Limitações
+6. Na escala de 26 estados com 5 anos de dados, o sistema atual não sustenta 100 usuários simultâneos. Os logs e o antes e depois apontam listagens sem paginação e poucas conexões como causas principais.
+
+## 13. Limitações
 
 - Dados sintéticos com distribuições assumidas em `vistorias` (status, visitas por vistoria).
-- Sem concorrência entre usuários (a etapa opcional com `pgbench` não foi feita) e sem Row-Level Security.
+- As P1 a P3 não têm concorrência nem Row-Level Security. A P4 tem concorrência e as migrações atuais, mas em uma máquina só e com dados fictícios; o isolamento por RLS não valeu, porque a aplicação conectou como dono do banco.
 - Empresas sintéticas do mesmo tamanho; empresas reais terão tamanhos diferentes.
 - O tempo do banco não é a latência percebida: rede, aplicação e front-end ficam de fora.
 - Uma única foto de produção, de uma empresa e poucos usuários.
 
-## 13. Reprodutibilidade, ética e divisão do trabalho
+## 14. Reprodutibilidade, ética e divisão do trabalho
 
-- Tudo roda com `scripts/rodar_matrizes.py`, `analise/analisar.py`, `analise/graficos.py`, `analise/complementar.py` e `analise/dashboard.py` (ver README). CSV e metadados de cada execução estão versionados em `dados/`.
+- Tudo roda com `scripts/rodar_matrizes.py`, `analise/analisar.py`, `analise/graficos.py`, `analise/complementar.py` e `analise/dashboard.py` e, na P4, `carga/` (ver README). CSV e metadados de cada execução estão versionados em `dados/`.
 - Nenhum dado real saiu de produção; a produção foi consultada uma vez, só para leitura; nenhum teste de carga nem usuário sintético em produção.
 - Yan Araújo: instrumentação, operação, validação e calibração. Felipe Vieira: planejamento, método, análise, impacto, documento e apresentação. Os dois revisaram a parte do outro.

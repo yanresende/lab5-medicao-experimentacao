@@ -4,6 +4,7 @@ Uso:
     python analise/dashboard.py
 """
 
+import base64
 import json
 import sys
 
@@ -25,6 +26,9 @@ def main() -> int:
     dados = json.dumps(json.loads(t.to_json(orient="records")), separators=(",", ":"))
     destino = RAIZ / "docs" / "dashboard.html"
     modelo = (RAIZ / "analise" / "dashboard_modelo.html").read_text(encoding="utf-8")
+    for nome in ("carga_limite.png", "carga_correcoes.png"):
+        b64 = base64.b64encode((RAIZ / "analise" / "graficos" / nome).read_bytes()).decode()
+        modelo = modelo.replace(f"../analise/graficos/{nome}", f"data:image/png;base64,{b64}")
     destino.write_text(modelo.replace("/*DADOS*/[]", dados), encoding="utf-8")
     print(destino, len(t), "linhas")
     return 0
