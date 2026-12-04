@@ -180,12 +180,13 @@ a{color:var(--az)}
 <script>
 const D=/*DADOS*/{};
 const AZ="#2a78d6",LA="#eb6834",VE="#1baf7a",AM="#eda100";
-const $=i=>document.getElementById(i),n=v=>v.toLocaleString("pt-BR",{maximumSignificantDigits:3});
+const $=i=>document.getElementById(i),n=v=>v.toLocaleString("pt-BR",v>=100?{maximumFractionDigits:0}:{maximumSignificantDigits:3});
+const rotulo=(x,y,t,extra="",cor="")=>`<text x="${x}" y="${y}" ${extra} style="font-size:10px;paint-order:stroke;stroke:#fff;stroke-width:3px${cor?";fill:"+cor:""}">${t}</text>`;
 const leg=(id,s)=>$(id).innerHTML=s.map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join("");
 // eixo vertical comum; log opcional
-function eixo(max,min,log,H){
+function eixo(max,min,log,H,topo=18){
  const lo=log?Math.floor(Math.log10(min)):0,hi=log?Math.ceil(Math.log10(max)):max*1.12;
- const Y=v=>H-34-((log?Math.log10(v):v)-lo)/(hi-lo)*(H-52);
+ const Y=v=>H-34-((log?Math.log10(v):v)-lo)/(hi-lo)*(H-34-topo);
  const marcas=log?Array.from({length:hi-lo+1},(_,i)=>10**(lo+i)):[0,.25,.5,.75,1].map(f=>f*max);
  return [Y,marcas.map(m=>`<line x1="48" x2="550" y1="${Y(m)}" y2="${Y(m)}" stroke="#e4e3df"/><text x="43" y="${Y(m)+4}" text-anchor="end">${n(m)}</text>`).join("")];
 }
@@ -196,15 +197,18 @@ function linhas(id,xs,series,{log=false,titulo="",H=280}={}){
  let h=g+xs.map((x,i)=>`<text x="${X(i)}" y="${H-16}" text-anchor="middle">${x}</text>`).join("")+`<text x="300" y="${H-2}" text-anchor="middle">${titulo}</text>`;
  series.forEach(s=>{const p=s.v.map((y,i)=>y==null?null:[X(i),Y(y),y,i]).filter(Boolean);
   h+=`<polyline fill="none" stroke="${s.c}" stroke-width="2.5" points="${p.map(q=>q[0]+","+q[1]).join(" ")}"/>`+p.map(([x,y,val,i])=>`<circle cx="${x}" cy="${y}" r="5" fill="${s.c}" stroke="#fff" stroke-width="2"><title>${s.n} · ${xs[i]}: ${n(val)}</title></circle>`).join("")});
+ xs.forEach((_,i)=>{const p=series.filter(s=>s.v[i]!=null).map(s=>({y:Y(s.v[i])+3,v:s.v[i],c:s.c})).sort((a,b)=>a.y-b.y);
+  p.forEach((q,k)=>{if(k&&q.y-p[k-1].y<11)q.y=p[k-1].y+11});
+  p.forEach(q=>h+=rotulo(X(i)+8,q.y,n(q.v),"",q.c==="#eda100"?"#9a6700":q.c))});
  svg(id,H,h);
 }
-function barras(id,cats,series,{log=false,titulo="",H=280,rot=true}={}){
- const v=series.flatMap(s=>s.v).filter(x=>x>0),[Y,g]=eixo(Math.max(...v),Math.min(...v),log,H);
- const gw=490/cats.length,bw=Math.min(44,gw*.8/series.length);let h=g;
+function barras(id,cats,series,{log=false,titulo="",H=280}={}){
+ const gw=490/cats.length,bw=Math.min(44,gw*.8/series.length),vert=bw<26;
+ const v=series.flatMap(s=>s.v).filter(x=>x>0),[Y,g]=eixo(Math.max(...v),Math.min(...v),log,H,vert?42:18);let h=g;
  cats.forEach((c,i)=>{const x0=55+i*gw+(gw-bw*series.length)/2;
   series.forEach((s,j)=>{const val=s.v[i],y=val>0?Y(val):H-34,cor=s.cores?s.cores[i]:s.c;
    h+=`<rect x="${x0+j*bw+1}" y="${y}" width="${bw-2}" height="${H-34-y}" rx="3" fill="${cor}"><title>${s.n||c}: ${n(val)}</title></rect>`;
-   if(rot&&series.length*cats.length<=15)h+=`<text x="${x0+j*bw+bw/2}" y="${y-4}" text-anchor="middle" ${bw<30?'style="font-size:10px"':""}>${n(val)}</text>`});
+   h+=vert?rotulo(x0+j*bw+bw/2+3,y-4,n(val),`transform="rotate(-90 ${x0+j*bw+bw/2+3} ${y-4})"`):rotulo(x0+j*bw+bw/2,y-4,n(val),'text-anchor="middle"')});
   h+=`<text x="${55+i*gw+gw/2}" y="${H-16}" text-anchor="middle">${c}</text>`});
  svg(id,H,h+`<text x="300" y="${H-2}" text-anchor="middle">${titulo}</text>`);
 }
@@ -212,7 +216,7 @@ function caixas(id,xs,series,titulo){
  const v=series.flatMap(s=>s.v.flat()),H=280,[Y,g]=eixo(Math.max(...v),Math.min(...v),true,H);let h=g;
  xs.forEach((x,i)=>{const cx=100+i*105;h+=`<text x="${cx}" y="${H-16}" text-anchor="middle">${x}</text>`;
   series.forEach((s,j)=>{const [a,b,m,c,d]=s.v[i],px=cx+(j-1)*24;
-   h+=`<g><title>${s.n} · ${x} empresas: mediana ${n(m)} ms</title><line x1="${px}" x2="${px}" y1="${Y(a)}" y2="${Y(d)}" stroke="${s.c}" stroke-width="2"/><rect x="${px-9}" y="${Y(c)}" width="18" height="${Math.max(3,Y(b)-Y(c))}" fill="${s.c}"/><line x1="${px-9}" x2="${px+9}" y1="${Y(m)}" y2="${Y(m)}" stroke="#000" stroke-width="1.5"/></g>`})});
+   h+=`<g><title>${s.n} · ${x} empresas: mediana ${n(m)} ms</title><line x1="${px}" x2="${px}" y1="${Y(a)}" y2="${Y(d)}" stroke="${s.c}" stroke-width="2"/><rect x="${px-9}" y="${Y(c)}" width="18" height="${Math.max(3,Y(b)-Y(c))}" fill="${s.c}"/><line x1="${px-9}" x2="${px+9}" y1="${Y(m)}" y2="${Y(m)}" stroke="#000" stroke-width="1.5"/></g>`+rotulo(px,Y(d)-4-(j===1?10:0),m.toLocaleString("pt-BR",{maximumSignificantDigits:2}),'text-anchor="middle"')})});
  svg(id,H,h+`<text x="300" y="${H-2}" text-anchor="middle">${titulo}</text>`);
 }
 const C=k=>D.carga[k],U=[1,10,25,50,100,200];
