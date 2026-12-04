@@ -49,7 +49,7 @@ Rascunho da Lab05S03. Cada slide tem o tempo, quem fala, o que mostrar e a frase
 ## 5. P1: estatística
 
 - Gráfico: `analise/graficos/p1_estatistica.png`.
-- Sem estatística: 0,85 a 2,3 ms. Com estatística: 0,05 ms. De 17 a 39 vezes.
+- Sem estatística: 0,85 a 2,3 ms. Com estatística: 0,05 ms. De 16 a 37 vezes.
 - Mann-Whitney com Holm: todas as diferenças significativas no mesmo sentido.
 - **Frase:** "Grande em proporção, pequeno em milissegundos."
 

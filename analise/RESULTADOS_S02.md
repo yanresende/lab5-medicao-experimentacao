@@ -38,17 +38,17 @@ O caso mais claro é a listagem de ocorrências de uma unidade (primeira página
 
 | Empresas | Com estatística | Sem estatística | Razão | Plano sem estatística |
 |---|---|---|---|---|
-| 1 | 0,05 ms | 0,85 ms | 17 vezes | Bitmap mais Sort |
+| 1 | 0,05 ms | 0,85 ms | 16 vezes | Bitmap mais Sort |
 | 2 | 0,05 ms | 1,15 ms | 23 vezes | Bitmap mais Sort |
 | 5 | 0,07 ms | 1,60 ms | 23 vezes | Bitmap mais Sort |
-| 10 | 0,06 ms | 2,34 ms | 39 vezes | Bitmap mais Sort |
+| 10 | 0,06 ms | 2,34 ms | 37 vezes | Bitmap mais Sort |
 | 50 | 3,62 ms | 3,73 ms | 1 vez | os dois usam Bitmap mais Sort |
 
 Com a estatística, o planejador usa `Index Scan` no índice da V2 e lê só a página pedida. Sem ela, estima `tenant_id = 1` em 0,5% da tabela (o padrão sem estatística), escolhe o índice de tenant, lê todas as linhas da empresa e ordena. O erro de estimativa mediano sem estatística foi de **200 vezes**, exatamente o que vimos em produção.
 
 Na listagem de fichas por data, sem foto, a diferença é pequena: 25% das fichas não têm foto, a consulta não é seletiva e nenhum índice ajuda muito. É o resultado esperado e serve como contraste.
 
-**Leitura:** a hipótese H1 (P1) é sustentada para as listagens seletivas. O efeito é grande em proporção (17 a 39 vezes) e pequeno em tempo absoluto (menos de 2,5 ms).
+**Leitura:** a hipótese H1 (P1) é sustentada para as listagens seletivas. O efeito é grande em proporção (16 a 37 vezes) e pequeno em tempo absoluto (menos de 2,5 ms).
 
 ## 4. P2: como o tempo escala com o número de empresas
 

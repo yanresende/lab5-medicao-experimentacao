@@ -11,7 +11,7 @@
 
 O Sentinela é um sistema de gestão operacional de segurança em produção, que está migrando de uma empresa por deploy para várias empresas (tenants) no mesmo banco PostgreSQL. Uma coleta única e só de leitura em produção mostrou que as 65 colunas `tenant_id` criadas pela migração V76 **nunca receberam estatística**, e que por isso o planejador errava a estimativa de linhas por 200 vezes e deixava de usar os índices da V2. Reproduzimos o banco numa réplica local com dados sintéticos e medimos, em cerca de 70 mil execuções de consulta (Matrizes A, B e C), o efeito da estatística, de cinco configurações de índices e do número de empresas (1 a 50) no tempo das listagens, além de um estudo de caso da consulta que consome 73% do tempo do banco.
 
-Principais resultados: (1) sem estatística, as listagens seletivas ficam **17 a 39 vezes mais lentas** (de 0,05 ms para até 2,3 ms), mas continuam muito abaixo do limiar de percepção; (2) só o índice `(tenant_id, data DESC)` com estatística mantém o tempo **estável de 1 a 50 empresas**, inclusive com o plano genérico usado pelo driver Java; (3) mesmo com estatística, o erro de estimativa cresce na proporção do número de empresas, e a **estatística estendida** entre `tenant_id` e `unidade_id` corrige esse erro e devolve o `Index Scan` com 50 empresas (de 3,6 para 0,09 ms), mas só no plano customizado; (4) a consulta de alertas de vistorias **cresce quase ao quadrado** sem índice (742 ms com 8.000 vistorias) e cai 55 vezes com o índice proposto. Nas consultas isoladas, o impacto para o usuário é pequeno hoje.
+Principais resultados: (1) sem estatística, as listagens seletivas ficam **16 a 37 vezes mais lentas** (de 0,05 ms para até 2,3 ms), mas continuam muito abaixo do limiar de percepção; (2) só o índice `(tenant_id, data DESC)` com estatística mantém o tempo **estável de 1 a 50 empresas**, inclusive com o plano genérico usado pelo driver Java; (3) mesmo com estatística, o erro de estimativa cresce na proporção do número de empresas, e a **estatística estendida** entre `tenant_id` e `unidade_id` corrige esse erro e devolve o `Index Scan` com 50 empresas (de 3,6 para 0,09 ms), mas só no plano customizado; (4) a consulta de alertas de vistorias **cresce quase ao quadrado** sem índice (742 ms com 8.000 vistorias) e cai 55 vezes com o índice proposto. Nas consultas isoladas, o impacto para o usuário é pequeno hoje.
 
 Por fim, rodamos o sistema completo sob carga na escala de 26 estados (seção 8): com 5 anos de dados, 100 usuários simultâneos levam o p95 a 31 s, e paginação mais um pool maior de conexões o reduzem a 1,9 s.
 
@@ -110,7 +110,7 @@ Mann-Whitney U (as condições comparadas vêm de execuções diferentes, então
 
 ![P1](../analise/graficos/p1_estatistica.png)
 
-Com estatística, o planejador usa `Index Scan` no índice da V2 e lê só a página pedida (0,05 ms). Sem ela, estima `tenant_id = 1` em 0,5% da tabela, escolhe o índice de tenant, lê todas as linhas da empresa e ordena (0,85 a 2,34 ms de 1 a 10 empresas). A diferença é de 17 a 39 vezes em proporção e menor que 2,5 ms em tempo absoluto. Com 50 empresas os dois estados empatam, pelo motivo da seção 7.4.
+Com estatística, o planejador usa `Index Scan` no índice da V2 e lê só a página pedida (0,05 ms). Sem ela, estima `tenant_id = 1` em 0,5% da tabela, escolhe o índice de tenant, lê todas as linhas da empresa e ordena (0,85 a 2,34 ms de 1 a 10 empresas). A diferença é de 16 a 37 vezes em proporção e menor que 2,5 ms em tempo absoluto. Com 50 empresas os dois estados empatam, pelo motivo da seção 7.4.
 
 ![Distribuição P1](../analise/graficos/boxplot_p1.png)
 
@@ -280,7 +280,7 @@ Nenhuma dessas mudanças foi aplicada em produção por este trabalho.
 
 ## 12. Conclusões
 
-1. A falta de estatística em `tenant_id`, efeito colateral de uma migração, muda o plano das listagens e as deixa de 17 a 39 vezes mais lentas. O custo absoluto é pequeno hoje, mas o mecanismo é o mesmo que a produção mostrou.
+1. A falta de estatística em `tenant_id`, efeito colateral de uma migração, muda o plano das listagens e as deixa de 16 a 37 vezes mais lentas. O custo absoluto é pequeno hoje, mas o mecanismo é o mesmo que a produção mostrou.
 2. Com plano genérico, o padrão `($1 IS NULL OR unidade_id = $2)` anula os índices que começam por unidade. Para um sistema multi-tenant, o índice que acompanha o crescimento é o que começa por `tenant_id` e serve à ordenação.
 3. A estatística padrão do PostgreSQL não sabe que cada unidade pertence a uma empresa, e o erro de estimativa cresce com o número de empresas. A estatística estendida corrige o erro e o plano com 50 empresas, mas só no plano customizado.
 4. A consulta de alertas de vistorias é o maior risco de desempenho do sistema: cresce quase ao quadrado sem índice, e tanto o índice quanto a reescrita resolvem.

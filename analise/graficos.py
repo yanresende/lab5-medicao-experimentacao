@@ -99,7 +99,7 @@ def grafico_p1(a: pd.DataFrame, tabela: list) -> None:
     ax.yaxis.set_major_formatter(FuncFormatter(ms))
     ax.set_ylabel("Tempo mediano de execução")
     ax.set_xlim(0.8, 65)
-    ax.set_title("P1: sem estatística, a listagem fica até 39 vezes mais lenta")
+    ax.set_title("P1: sem estatística, a listagem fica até 37 vezes mais lenta")
     ax.legend(loc="upper left")
     salvar(fig, "p1_estatistica.png",
            "Listagem de ocorrências da unidade 1, primeira página, índices de produção, plano customizado. "

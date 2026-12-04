@@ -48,7 +48,7 @@ SLIDES = [
       "Calibração: plano e erro reproduzidos; tempo de vistorias, não"], None,
      "Nada foi testado em produção. Produção só calibrou."),
     ("P1: a estatística muda o plano e o tempo", "Felipe",
-     ["Sem estatística: 0,85 a 2,3 ms", "Com estatística: 0,05 ms", "17 a 39 vezes (1 a 10 empresas)",
+     ["Sem estatística: 0,85 a 2,3 ms", "Com estatística: 0,05 ms", "16 a 37 vezes (1 a 10 empresas)",
       "1 empresa: +0,80 ms, IC 95% [0,76; 0,84]"], "p1_estatistica.png",
      "Grande em proporção, pequeno em milissegundos."),
     ("P2: o que acompanha o crescimento", "Felipe",

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinela sob carga</title>
+<style>
+:root{--f:#fcfcfb;--t:#0b0b0b;--t2:#52514e;--g:#e4e3df;--az:#2a78d6;--la:#eb6834;--ve:#1baf7a;--am:#eda100}
+*{box-sizing:border-box}
+body{margin:0;background:var(--f);color:var(--t);font:16px/1.45 system-ui,"Segoe UI",sans-serif}
+nav{position:sticky;top:0;background:var(--f);border-bottom:1px solid var(--g);padding:8px 16px;display:flex;flex-wrap:wrap;gap:6px;z-index:2}
+nav button{font:inherit;font-size:13px;border:1px solid var(--g);background:#fff;border-radius:20px;padding:4px 12px;cursor:pointer}
+nav button[aria-pressed=true]{background:var(--t);color:#fff}
+main{max-width:1180px;margin:auto;padding:18px 16px 40px}
+section{display:none}section.on{display:block}
+h1{font-size:clamp(22px,3vw,32px);margin:0 0 4px;line-height:1.2}
+h3{font-size:15px;margin:0 0 6px}.sub{color:var(--t2);margin:0 0 16px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:14px}
+.cartao{border:1px solid var(--g);border-radius:10px;background:#fff;padding:14px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:14px}
+.kpi b{display:block;font-size:34px;line-height:1.15}.kpi span{color:var(--t2);font-size:14px}
+.conclusao{border-left:5px solid var(--az);background:#fff;padding:12px 16px;margin-top:14px;font-size:18px}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--t2)}.leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px}
+svg{width:100%;height:auto;display:block}svg text{font-size:12px;fill:var(--t2)}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid var(--g);padding:8px;text-align:center}td:first-child,th:first-child{text-align:left}
+ol,ul{margin:6px 0;padding-left:20px}li{margin-bottom:5px}
+.passos{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.passos div{flex:1 1 170px;border:1px solid var(--g);border-radius:10px;background:#fff;padding:12px;font-size:14px}
+a{color:var(--az)}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main>
+
+<section data-t="Ideia">
+<h1>O Sentinela aguenta ser usado nos 26 estados?</h1>
+<p class="sub">Laboratório 05, experimento em software real. Yan Araújo e Felipe Vieira. Prof. Danilo Maia (PUC Minas).</p>
+<div class="kpis">
+<div class="cartao kpi"><b>22</b><span>usuários cadastrados, uso quase diário (28 de 30 dias)</span></div>
+<div class="cartao kpi"><b>2 → 26</b><span>estados: de hoje para a expansão planejada</span></div>
+<div class="cartao kpi"><b>77</b><span>migrações de banco em produção em 24/11/2026</span></div>
+</div>
+<div class="grade">
+<div class="cartao"><h3>O sistema</h3><p>Gestão operacional de segurança: ocorrências, fichas, vistorias, rotas e alertas. Spring Boot, PostgreSQL 17, React, em produção.</p></div>
+<div class="cartao"><h3>Perguntas</h3><ul><li><b>P1</b> faltar estatística no banco deixa as telas lentas?</li><li><b>P2</b> o tempo se mantém com mais empresas?</li><li><b>P3</b> como resolver a consulta mais pesada?</li><li><b>P4</b> onde o sistema inteiro quebra, e o que corrige?</li></ul></div>
+</div>
+</section>
+
+<section data-t="Produção">
+<h1>O ponto de partida: o que a produção mostrou</h1>
+<p class="sub">Uma única coleta, só de leitura (24 e 25/11/2026).</p>
+<div class="kpis">
+<div class="cartao kpi"><b>40 × 8.010</b><span>linhas que o banco estimou contra as que existiam (erro de 200 vezes)</span></div>
+<div class="cartao kpi"><b>65</b><span>colunas tenant_id que nunca tiveram estatística calculada</span></div>
+<div class="cartao kpi"><b>491 ms</b><span>média da consulta de alertas de vistorias</span></div>
+</div>
+<div class="grade"><div class="cartao"><h3>Tempo do banco em produção</h3><svg id="g_prod"></svg></div>
+<div class="cartao"><h3>Por que isso importa</h3><p>O banco escolhe o caminho de cada consulta com base em estatísticas. Sem elas ele chuta, e pode ignorar o índice criado justamente para aquela tela.</p></div></div>
+<div class="conclusao">Um efeito colateral de uma migração, que ninguém tinha visto.</div>
+</section>
+
+<section data-t="Método">
+<h1>Como medimos, sem tocar na produção</h1>
+<p class="sub">Dados fictícios. Tudo na máquina do grupo.</p>
+<div class="passos">
+<div><h3>1. Observar</h3>Produção, só leitura: volumes, planos e consultas reais.</div>
+<div><h3>2. Replicar</h3>PostgreSQL 17 local, mesmos índices, mesmo formato de consulta.</div>
+<div><h3>3. Experimentar</h3>Cerca de 70 mil medições: estatística, índices, 1 a 50 empresas.</div>
+<div><h3>4. Estressar</h3>Sistema completo, 2 a 26 estados, 1 a 200 usuários.</div>
+<div><h3>5. Corrigir e repetir</h3>Mais conexões e paginação, antes e depois.</div>
+</div>
+<div class="grade" style="margin-top:14px">
+<div class="cartao"><h3>Classificação</h3><p>Aplicada, explicativa, quantitativa, experimental, transversal. Experimento em laboratório calibrado por observação de produção. Evidência forte para o mecanismo, limitada para o impacto real. Qualidade avaliada: eficiência de desempenho (ISO/IEC 25010).</p></div>
+<div class="cartao"><h3>Análise</h3><p>Mediana e p95, Mann-Whitney com correção de Holm, delta de Cliff, intervalo de confiança por bootstrap, regressão. P4 é exploratória.</p></div>
+</div>
+</section>
+
+<section data-t="P1 Estatística">
+<h1>P1: sem estatística, uma tela específica fica muito mais lenta</h1>
+<p class="sub">Listagem de ocorrências, primeira página, índices de produção. Escala logarítmica.</p>
+<div class="grade">
+<div class="cartao"><h3>Distribuição dos tempos (boxplot)</h3><div class="leg" id="l_cx"></div><svg id="g_cx"></svg></div>
+<div class="cartao"><h3>Blocos de memória lidos por consulta</h3><div class="leg" id="l_bl"></div><svg id="g_bl"></svg></div>
+</div>
+<div class="cartao" style="margin-top:14px"><h3>Quantas vezes mais lento sem estatística, por consulta e número de empresas</h3><table id="calor"></table></div>
+<div class="conclusao">O efeito não é geral: aparece onde o filtro é seletivo e há índice para aproveitar. Nas fichas, não muda quase nada. Em milissegundos, é pequeno.</div>
+</section>
+
+<section data-t="P2 Escala">
+<h1>P2: só um índice mantém o tempo estável</h1>
+<p class="sub">Plano genérico (o que o driver Java passa a usar), estatística atualizada, de 1 a 50 empresas.</p>
+<div class="grade">
+<div class="cartao"><h3>Tempo conforme entram empresas</h3><div class="leg" id="l_p2"></div><svg id="g_p2"></svg></div>
+<div class="cartao"><h3>Com 50 empresas</h3><svg id="g_p2b"></svg></div>
+</div>
+<div class="conclusao">Num banco compartilhado, o índice precisa começar pela empresa e servir à ordenação: (tenant_id, data).</div>
+</section>
+
+<section data-t="Estimativa">
+<h1>Achado extra: o banco não sabe que cada unidade é de uma empresa</h1>
+<p class="sub">Linhas reais ÷ linhas estimadas. O ideal é 1.</p>
+<div class="grade"><div class="cartao"><div class="leg" id="l_er"></div><svg id="g_er"></svg></div>
+<div class="cartao"><h3>O que acontece</h3><p>Mesmo com estatística, ele trata empresa e unidade como independentes e erra mais a cada empresa nova.</p><p>A <b>estatística estendida</b> corrige: com 50 empresas, a listagem cai de 3,6 para 0,09 ms.</p><p>Ressalva: só funciona no plano customizado.</p></div></div>
+<div class="conclusao">Atualizar estatística não basta quando as colunas dependem uma da outra.</div>
+</section>
+
+<section data-t="P3 Vistorias">
+<h1>P3: a consulta de alertas cresce quase ao quadrado</h1>
+<p class="sub">Tempo mediano, unidade 1, plano customizado, escala logarítmica.</p>
+<div class="cartao"><div class="leg" id="l_p3"></div><svg id="g_p3"></svg></div>
+<div class="conclusao">Índice ou reescrita resolvem. Mas os 491 ms de produção não foram reproduzidos (2,7 ms aqui): a causa lá continua em aberto.</div>
+</section>
+
+<section data-t="P4 Estresse">
+<h1>P4: o sistema inteiro até o limite</h1>
+<p class="sub">Usuários simultâneos, uma tela a cada 5 s. O que quebra é o volume acumulado.</p>
+<div class="leg" id="l_p4"></div>
+<div class="grade">
+<div class="cartao"><h3>p95 do tempo de resposta (s)</h3><svg id="g_lat"></svg></div>
+<div class="cartao"><h3>Respostas entregues por segundo</h3><svg id="g_vaz"></svg></div>
+<div class="cartao"><h3>Erros com 26 estados e 5 anos</h3><svg id="g_err"></svg></div>
+<div class="cartao"><h3>Mediana contra p95, 100 usuários, 5 anos (s)</h3><svg id="g_med"></svg></div>
+</div>
+<div class="conclusao">Entre 50 e 100 usuários, com 5 anos de dados, o sistema entra em colapso: chegam mais pedidos e ele entrega menos respostas.</div>
+</section>
+
+<section data-t="A causa">
+<h1>A causa: telas que trazem a tabela inteira</h1>
+<p class="sub">Sistema completo, um usuário por vez. Sem compressão.</p>
+<div class="grade">
+<div class="cartao"><h3>Tamanho de uma resposta (MB)</h3><div class="leg" id="l_mb"></div><svg id="g_mb"></svg></div>
+<div class="cartao"><h3>Tempo por tela, um usuário (ms)</h3><div class="leg" id="l_ms"></div><svg id="g_ms"></svg></div>
+</div>
+<div class="conclusao">Onde há limite de itens (alertas, ocorrências), o tamanho não cresce. Passagens chega a 84 MB e 717 consultas, com só 10 conexões no banco.</div>
+</section>
+
+<section data-t="Depois">
+<h1>Antes e depois das correções</h1>
+<p class="sub">26 estados, 5 anos de dados.</p>
+<div class="kpis">
+<div class="cartao kpi"><b>31 s → 1,9 s</b><span>p95 com 100 usuários</span></div>
+<div class="cartao kpi"><b>38 → 0</b><span>erros com 100 usuários</span></div>
+<div class="cartao kpi"><b>6,1 → 16,8</b><span>respostas por segundo</span></div>
+</div>
+<div class="leg" id="l_dp"></div>
+<div class="grade">
+<div class="cartao"><h3>p95 com 100 usuários (s)</h3><svg id="g_d1"></svg></div>
+<div class="cartao"><h3>p95 conforme os usuários (s)</h3><svg id="g_d2"></svg></div>
+</div>
+<div class="conclusao">Aumentar conexões tira os erros, mas é a paginação que tira a lentidão. Com 200 usuários ainda falha.</div>
+</section>
+
+<section data-t="Conclusões">
+<h1>Conclusões e o que fazer antes de expandir</h1>
+<div class="grade">
+<div class="cartao"><h3>O que aprendemos</h3><ol>
+<li>Hoje o usuário quase não sente os problemas.</li>
+<li>O risco vem do acúmulo de dados, mais que do número de estados.</li>
+<li>Índice certo e estatística protegem o banco, mas não salvam uma tela que traz tudo.</li>
+<li>O gargalo do sistema inteiro não era o que o estudo do banco indicava. Medir de ponta a ponta mudou a prioridade.</li></ol></div>
+<div class="cartao"><h3>Ações, em ordem</h3><ol>
+<li>Paginar vistorias e passagens e remover as consultas repetidas.</li>
+<li>Aumentar o pool de conexões.</li>
+<li>Corrigir a instalação em banco vazio (migração V97).</li>
+<li>Rodar ANALYZE após migrações.</li>
+<li>Criar índice (tenant_id, data) e em vistoria_visitas.</li>
+<li>Próximos alvos: fichas, sites e alertas sem cache.</li></ol></div>
+<div class="cartao"><h3>Limites do estudo</h3><ul>
+<li>Dados fictícios e volumes que nós definimos.</li>
+<li>Uma máquina só; não é o servidor real.</li>
+<li>Poucas repetições na P4, que é exploratória.</li>
+<li>Paginação é protótipo; a tela precisa ser adaptada.</li></ul></div>
+</div>
+<p><a href="dashboard.html">Explorar os dados com filtros</a></p>
+</section>
+</main>
+<script>
+const D=/*DADOS*/{};
+const AZ="#2a78d6",LA="#eb6834",VE="#1baf7a",AM="#eda100";
+const $=i=>document.getElementById(i),n=v=>v.toLocaleString("pt-BR",{maximumSignificantDigits:3});
+const leg=(id,s)=>$(id).innerHTML=s.map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join("");
+// eixo vertical comum; log opcional
+function eixo(max,min,log,H){
+ const lo=log?Math.floor(Math.log10(min)):0,hi=log?Math.ceil(Math.log10(max)):max*1.12;
+ const Y=v=>H-34-((log?Math.log10(v):v)-lo)/(hi-lo)*(H-52);
+ const marcas=log?Array.from({length:hi-lo+1},(_,i)=>10**(lo+i)):[0,.25,.5,.75,1].map(f=>f*max);
+ return [Y,marcas.map(m=>`<line x1="48" x2="550" y1="${Y(m)}" y2="${Y(m)}" stroke="#e4e3df"/><text x="43" y="${Y(m)+4}" text-anchor="end">${n(m)}</text>`).join("")];
+}
+function svg(id,h,corpo,w=560){const e=$(id);e.setAttribute("viewBox",`0 0 ${w} ${h}`);e.setAttribute("role","img");e.innerHTML=corpo}
+function linhas(id,xs,series,{log=false,titulo="",H=280}={}){
+ const v=series.flatMap(s=>s.v).filter(x=>x!=null&&x>0),[Y,g]=eixo(Math.max(...v),Math.min(...v),log,H);
+ const X=i=>70+i*(450/(xs.length-1));
+ let h=g+xs.map((x,i)=>`<text x="${X(i)}" y="${H-16}" text-anchor="middle">${x}</text>`).join("")+`<text x="300" y="${H-2}" text-anchor="middle">${titulo}</text>`;
+ series.forEach(s=>{const p=s.v.map((y,i)=>y==null?null:[X(i),Y(y),y,i]).filter(Boolean);
+  h+=`<polyline fill="none" stroke="${s.c}" stroke-width="2.5" points="${p.map(q=>q[0]+","+q[1]).join(" ")}"/>`+p.map(([x,y,val,i])=>`<circle cx="${x}" cy="${y}" r="5" fill="${s.c}" stroke="#fff" stroke-width="2"><title>${s.n} · ${xs[i]}: ${n(val)}</title></circle>`).join("")});
+ svg(id,H,h);
+}
+function barras(id,cats,series,{log=false,titulo="",H=280,rot=true}={}){
+ const v=series.flatMap(s=>s.v).filter(x=>x>0),[Y,g]=eixo(Math.max(...v),Math.min(...v),log,H);
+ const gw=490/cats.length,bw=Math.min(44,gw*.8/series.length);let h=g;
+ cats.forEach((c,i)=>{const x0=55+i*gw+(gw-bw*series.length)/2;
+  series.forEach((s,j)=>{const val=s.v[i],y=val>0?Y(val):H-34,cor=s.cores?s.cores[i]:s.c;
+   h+=`<rect x="${x0+j*bw+1}" y="${y}" width="${bw-2}" height="${H-34-y}" rx="3" fill="${cor}"><title>${s.n||c}: ${n(val)}</title></rect>`;
+   if(rot&&series.length*cats.length<=14)h+=`<text x="${x0+j*bw+bw/2}" y="${y-4}" text-anchor="middle">${n(val)}</text>`});
+  h+=`<text x="${55+i*gw+gw/2}" y="${H-16}" text-anchor="middle">${c}</text>`});
+ svg(id,H,h+`<text x="300" y="${H-2}" text-anchor="middle">${titulo}</text>`);
+}
+function caixas(id,xs,series,titulo){
+ const v=series.flatMap(s=>s.v.flat()),H=280,[Y,g]=eixo(Math.max(...v),Math.min(...v),true,H);let h=g;
+ xs.forEach((x,i)=>{const cx=100+i*105;h+=`<text x="${cx}" y="${H-16}" text-anchor="middle">${x}</text>`;
+  series.forEach((s,j)=>{const [a,b,m,c,d]=s.v[i],px=cx+(j-1)*24;
+   h+=`<g><title>${s.n} · ${x} empresas: mediana ${n(m)} ms</title><line x1="${px}" x2="${px}" y1="${Y(a)}" y2="${Y(d)}" stroke="${s.c}" stroke-width="2"/><rect x="${px-9}" y="${Y(c)}" width="18" height="${Math.max(3,Y(b)-Y(c))}" fill="${s.c}"/><line x1="${px-9}" x2="${px+9}" y1="${Y(m)}" y2="${Y(m)}" stroke="#000" stroke-width="1.5"/></g>`})});
+ svg(id,H,h+`<text x="300" y="${H-2}" text-anchor="middle">${titulo}</text>`);
+}
+const C=k=>D.carga[k],U=[1,10,25,50,100,200];
+const col=(k,campo,esc=1,us=U)=>us.map(u=>{const r=C(k).find(r=>r.usuarios===u);return r?r[campo]/esc:null});
+const tela=(c,t,i)=>D.telas[c+"|"+t][i];
+function desenhar(){
+ barras("g_prod",["Alertas de vistorias","Ligadas à V2 (<3%)","Demais"],[{v:[73,3,24],c:AZ,cores:[LA,AZ,"#b9b8b3"]}],{titulo:"% do tempo total de execução"});
+ const est=[["Sem estatística",LA,"ausente"],["Com estatística",AZ,"atualizada"],["Estendida",VE,"estendida"]];
+ leg("l_cx",est);caixas("g_cx",D.emp,est.map(([a,c,k])=>({n:a,c,v:D.caixas[k]})),"empresas no banco (ms)");
+ leg("l_bl",est.slice(0,2));barras("g_bl",D.emp,est.slice(0,2).map(([a,c,k])=>({n:a,c,v:D.blocos[k]})),{titulo:"empresas no banco"});
+ $("calor").innerHTML=`<tr><th>Consulta</th>${D.emp.map(e=>`<th>${e} emp.</th>`).join("")}</tr>`+D.calor.map(([a,v])=>`<tr><td>${a}</td>${v.map(x=>{const f=Math.min(1,Math.max(0,Math.log(x)/Math.log(40)));return `<td style="background:rgba(235,104,52,${(f*.85).toFixed(2)})">${n(x)}×</td>`}).join("")}</tr>`).join("");
+ const idx=[["Sem índice",LA,"sem_indice"],["Produção",AZ,"producao"],["(tenant, unidade, data)",AM,"tenant_unidade_data"],["(tenant, data)",VE,"tenant_data"]];
+ leg("l_p2",idx);linhas("g_p2",D.emp,idx.map(([a,c,k])=>({n:a,c,v:D.p2[k]})),{log:true,titulo:"empresas no banco (ms, escala log)"});
+ barras("g_p2b",["Sem índice","Produção","(t,u,data)","(t,data)"],[{v:idx.map(i=>D.p2[i[2]][4]),c:AZ,cores:idx.map(i=>i[1])}],{titulo:"tempo mediano em ms"});
+ leg("l_er",est);linhas("g_er",D.emp,est.map(([a,c,k])=>({n:a,c,v:D.erro[k]})),{log:true,titulo:"empresas no banco (vezes)"});
+ const p3=[["Original, sem índice",LA],["Original, com índice",AZ],["Reescrita",VE]];
+ leg("l_p3",p3);barras("g_p3",["350 (hoje)","1.000","8.000","8.000 × 5 emp."],p3.map(([a,c],i)=>({n:a,c,v:D.p3[i]})),{log:true,titulo:"vistorias no banco (ms)",H:260});
+ const cen=[["2 estados, 1 ano",AZ,"02x1|atual"],["26 estados, 1 ano",VE,"26x1|atual"],["26 estados, 5 anos",LA,"26x5|atual"]];
+ leg("l_p4",cen);
+ linhas("g_lat",U,cen.map(([a,c,k])=>({n:a,c,v:col(k,"p95_ms",1000)})),{log:true,titulo:"usuários simultâneos"});
+ linhas("g_vaz",U,cen.map(([a,c,k])=>({n:a,c,v:col(k,"req_por_s")})),{titulo:"usuários simultâneos"});
+ barras("g_err",U,[{n:"Erros",c:LA,v:col("26x5|atual","erros")}],{titulo:"usuários simultâneos"});
+ barras("g_med",cen.map(c=>c[0].replace(" estados","e")),[{n:"Mediana",c:"#b9b8b3",v:cen.map(c=>col(c[2],"mediana_ms",1000,[100])[0])},{n:"p95",c:AZ,v:cen.map(c=>col(c[2],"p95_ms",1000,[100])[0])}],{log:true,titulo:"cinza = mediana, azul = p95"});
+ const tam=[["2 estados",AZ,"02x1"],["26 estados, 1 ano",VE,"26x1"],["26 estados, 5 anos",LA,"26x5"]];
+ const T=["visitas_todas","vistorias_todas","sites","fichas","alertas","ocorrencias"],TN=["Passagens","Vistorias","Sites","Fichas","Alertas","Ocorrências"];
+ leg("l_mb",tam);barras("g_mb",TN,tam.map(([a,c,k])=>({n:a,c,v:T.map(t=>tela(k,t,1)/1024)})),{log:true,titulo:"MB, escala log"});
+ leg("l_ms",tam);barras("g_ms",TN,tam.map(([a,c,k])=>({n:a,c,v:T.map(t=>tela(k,t,0))})),{titulo:"ms"});
+ const cor=[["Atual",LA,"26x5|atual"],["30 conexões",AM,"26x5|pool30"],["Paginação",AZ,"26x5|paginado"],["As duas",VE,"26x5|paginado_pool30"]];
+ leg("l_dp",cor);
+ barras("g_d1",cor.map(c=>c[0]),[{c:AZ,cores:cor.map(c=>c[1]),v:cor.map(c=>col(c[2],"p95_ms",1000,[100])[0])}],{titulo:"menor é melhor"});
+ linhas("g_d2",[25,50,100,200],cor.map(([a,c,k])=>({n:a,c,v:col(k,"p95_ms",1000,[25,50,100,200])})),{log:true,titulo:"usuários simultâneos"});
+}
+const S=[...document.querySelectorAll("section")];let atual=0;
+function ir(i){atual=Math.max(0,Math.min(S.length-1,i));S.forEach((s,j)=>s.classList.toggle("on",j===atual));[...$("nav").children].forEach((b,j)=>b.setAttribute("aria-pressed",j===atual));history.replaceState(null,"","#"+atual);scrollTo(0,0)}
+S.forEach((s,i)=>{const b=document.createElement("button");b.textContent=(i+1)+". "+s.dataset.t;b.onclick=()=>ir(i);$("nav").append(b)});
+addEventListener("keydown",e=>{if(["ArrowRight","PageDown"," "].includes(e.key)){e.preventDefault();ir(atual+1)}if(["ArrowLeft","PageUp"].includes(e.key)){e.preventDefault();ir(atual-1)}});
+desenhar();ir(+location.hash.slice(1)||0);
+</script>
+</body>
+</html>

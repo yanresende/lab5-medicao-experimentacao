@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinela sob carga</title>
+<style>
+:root{--f:#fcfcfb;--t:#0b0b0b;--t2:#52514e;--g:#e4e3df;--az:#2a78d6;--la:#eb6834;--ve:#1baf7a;--am:#eda100}
+*{box-sizing:border-box}
+body{margin:0;background:var(--f);color:var(--t);font:16px/1.45 system-ui,"Segoe UI",sans-serif}
+nav{position:sticky;top:0;background:var(--f);border-bottom:1px solid var(--g);padding:8px 16px;display:flex;flex-wrap:wrap;gap:6px;z-index:2}
+nav button{font:inherit;font-size:13px;border:1px solid var(--g);background:#fff;border-radius:20px;padding:4px 12px;cursor:pointer}
+nav button[aria-pressed=true]{background:var(--t);color:#fff}
+main{max-width:1180px;margin:auto;padding:18px 16px 40px}
+section{display:none}section.on{display:block}
+h1{font-size:clamp(22px,3vw,32px);margin:0 0 4px;line-height:1.2}
+h3{font-size:15px;margin:0 0 6px}.sub{color:var(--t2);margin:0 0 16px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:14px}
+.cartao{border:1px solid var(--g);border-radius:10px;background:#fff;padding:14px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:14px}
+.kpi b{display:block;font-size:34px;line-height:1.15}.kpi span{color:var(--t2);font-size:14px}
+.conclusao{border-left:5px solid var(--az);background:#fff;padding:12px 16px;margin-top:14px;font-size:18px}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--t2)}.leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px}
+svg{width:100%;height:auto;display:block}svg text{font-size:12px;fill:var(--t2)}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid var(--g);padding:8px;text-align:center}td:first-child,th:first-child{text-align:left}
+ol,ul{margin:6px 0;padding-left:20px}li{margin-bottom:5px}
+.passos{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.passos div{flex:1 1 170px;border:1px solid var(--g);border-radius:10px;background:#fff;padding:12px;font-size:14px}
+a{color:var(--az)}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main>
+
+<section data-t="Ideia">
+<h1>O Sentinela aguenta ser usado nos 26 estados?</h1>
+<p class="sub">Laboratório 05, experimento em software real. Yan Araújo e Felipe Vieira. Prof. Danilo Maia (PUC Minas).</p>
+<div class="kpis">
+<div class="cartao kpi"><b>22</b><span>usuários cadastrados, uso quase diário (28 de 30 dias)</span></div>
+<div class="cartao kpi"><b>2 → 26</b><span>estados: de hoje para a expansão planejada</span></div>
+<div class="cartao kpi"><b>77</b><span>migrações de banco em produção em 24/11/2026</span></div>
+</div>
+<div class="grade">
+<div class="cartao"><h3>O sistema</h3><p>Gestão operacional de segurança: ocorrências, fichas, vistorias, rotas e alertas. Spring Boot, PostgreSQL 17, React, em produção.</p></div>
+<div class="cartao"><h3>Perguntas</h3><ul><li><b>P1</b> faltar estatística no banco deixa as telas lentas?</li><li><b>P2</b> o tempo se mantém com mais empresas?</li><li><b>P3</b> como resolver a consulta mais pesada?</li><li><b>P4</b> onde o sistema inteiro quebra, e o que corrige?</li></ul></div>
+</div>
+</section>
+
+<section data-t="Produção">
+<h1>O ponto de partida: o que a produção mostrou</h1>
+<p class="sub">Uma única coleta, só de leitura (24 e 25/11/2026).</p>
+<div class="kpis">
+<div class="cartao kpi"><b>40 × 8.010</b><span>linhas que o banco estimou contra as que existiam (erro de 200 vezes)</span></div>
+<div class="cartao kpi"><b>65</b><span>colunas tenant_id que nunca tiveram estatística calculada</span></div>
+<div class="cartao kpi"><b>491 ms</b><span>média da consulta de alertas de vistorias</span></div>
+</div>
+<div class="grade"><div class="cartao"><h3>Tempo do banco em produção</h3><svg id="g_prod"></svg></div>
+<div class="cartao"><h3>Por que isso importa</h3><p>O banco escolhe o caminho de cada consulta com base em estatísticas. Sem elas ele chuta, e pode ignorar o índice criado justamente para aquela tela.</p></div></div>
+<div class="conclusao">Um efeito colateral de uma migração, que ninguém tinha visto.</div>
+</section>
+
+<section data-t="Método">
+<h1>Como medimos, sem tocar na produção</h1>
+<p class="sub">Dados fictícios. Tudo na máquina do grupo.</p>
+<div class="passos">
+<div><h3>1. Observar</h3>Produção, só leitura: volumes, planos e consultas reais.</div>
+<div><h3>2. Replicar</h3>PostgreSQL 17 local, mesmos índices, mesmo formato de consulta.</div>
+<div><h3>3. Experimentar</h3>Cerca de 70 mil medições: estatística, índices, 1 a 50 empresas.</div>
+<div><h3>4. Estressar</h3>Sistema completo, 2 a 26 estados, 1 a 200 usuários.</div>
+<div><h3>5. Corrigir e repetir</h3>Mais conexões e paginação, antes e depois.</div>
+</div>
+<div class="grade" style="margin-top:14px">
+<div class="cartao"><h3>Classificação</h3><p>Aplicada, explicativa, quantitativa, experimental, transversal. Experimento em laboratório calibrado por observação de produção. Evidência forte para o mecanismo, limitada para o impacto real. Qualidade avaliada: eficiência de desempenho (ISO/IEC 25010).</p></div>
+<div class="cartao"><h3>Análise</h3><p>Mediana e p95, Mann-Whitney com correção de Holm, delta de Cliff, intervalo de confiança por bootstrap, regressão. P4 é exploratória.</p></div>
+</div>
+</section>
+
+<section data-t="P1 Estatística">
+<h1>P1: sem estatística, uma tela específica fica muito mais lenta</h1>
+<p class="sub">Listagem de ocorrências, primeira página, índices de produção. Escala logarítmica.</p>
+<div class="grade">
+<div class="cartao"><h3>Distribuição dos tempos (boxplot)</h3><div class="leg" id="l_cx"></div><svg id="g_cx"></svg></div>
+<div class="cartao"><h3>Blocos de memória lidos por consulta</h3><div class="leg" id="l_bl"></div><svg id="g_bl"></svg></div>
+</div>
+<div class="cartao" style="margin-top:14px"><h3>Quantas vezes mais lento sem estatística, por consulta e número de empresas</h3><table id="calor"></table></div>
+<div class="conclusao">O efeito não é geral: aparece onde o filtro é seletivo e há índice para aproveitar. Nas fichas, não muda quase nada. Em milissegundos, é pequeno.</div>
+</section>
+
+<section data-t="P2 Escala">
+<h1>P2: só um índice mantém o tempo estável</h1>
+<p class="sub">Plano genérico (o que o driver Java passa a usar), estatística atualizada, de 1 a 50 empresas.</p>
+<div class="grade">
+<div class="cartao"><h3>Tempo conforme entram empresas</h3><div class="leg" id="l_p2"></div><svg id="g_p2"></svg></div>
+<div class="cartao"><h3>Com 50 empresas</h3><svg id="g_p2b"></svg></div>
+</div>
+<div class="conclusao">Num banco compartilhado, o índice precisa começar pela empresa e servir à ordenação: (tenant_id, data).</div>
+</section>
+
+<section data-t="Estimativa">
+<h1>Achado extra: o banco não sabe que cada unidade é de uma empresa</h1>
+<p class="sub">Linhas reais ÷ linhas estimadas. O ideal é 1.</p>
+<div class="grade"><div class="cartao"><div class="leg" id="l_er"></div><svg id="g_er"></svg></div>
+<div class="cartao"><h3>O que acontece</h3><p>Mesmo com estatística, ele trata empresa e unidade como independentes e erra mais a cada empresa nova.</p><p>A <b>estatística estendida</b> corrige: com 50 empresas, a listagem cai de 3,6 para 0,09 ms.</p><p>Ressalva: só funciona no plano customizado.</p></div></div>
+<div class="conclusao">Atualizar estatística não basta quando as colunas dependem uma da outra.</div>
+</section>
+
+<section data-t="P3 Vistorias">
+<h1>P3: a consulta de alertas cresce quase ao quadrado</h1>
+<p class="sub">Tempo mediano, unidade 1, plano customizado, escala logarítmica.</p>
+<div class="cartao"><div class="leg" id="l_p3"></div><svg id="g_p3"></svg></div>
+<div class="conclusao">Índice ou reescrita resolvem. Mas os 491 ms de produção não foram reproduzidos (2,7 ms aqui): a causa lá continua em aberto.</div>
+</section>
+
+<section data-t="P4 Estresse">
+<h1>P4: o sistema inteiro até o limite</h1>
+<p class="sub">Usuários simultâneos, uma tela a cada 5 s. O que quebra é o volume acumulado.</p>
+<div class="leg" id="l_p4"></div>
+<div class="grade">
+<div class="cartao"><h3>p95 do tempo de resposta (s)</h3><svg id="g_lat"></svg></div>
+<div class="cartao"><h3>Respostas entregues por segundo</h3><svg id="g_vaz"></svg></div>
+<div class="cartao"><h3>Erros com 26 estados e 5 anos</h3><svg id="g_err"></svg></div>
+<div class="cartao"><h3>Mediana contra p95, 100 usuários, 5 anos (s)</h3><svg id="g_med"></svg></div>
+</div>
+<div class="conclusao">Entre 50 e 100 usuários, com 5 anos de dados, o sistema entra em colapso: chegam mais pedidos e ele entrega menos respostas.</div>
+</section>
+
+<section data-t="A causa">
+<h1>A causa: telas que trazem a tabela inteira</h1>
+<p class="sub">Sistema completo, um usuário por vez. Sem compressão.</p>
+<div class="grade">
+<div class="cartao"><h3>Tamanho de uma resposta (MB)</h3><div class="leg" id="l_mb"></div><svg id="g_mb"></svg></div>
+<div class="cartao"><h3>Tempo por tela, um usuário (ms)</h3><div class="leg" id="l_ms"></div><svg id="g_ms"></svg></div>
+</div>
+<div class="conclusao">Onde há limite de itens (alertas, ocorrências), o tamanho não cresce. Passagens chega a 84 MB e 717 consultas, com só 10 conexões no banco.</div>
+</section>
+
+<section data-t="Depois">
+<h1>Antes e depois das correções</h1>
+<p class="sub">26 estados, 5 anos de dados.</p>
+<div class="kpis">
+<div class="cartao kpi"><b>31 s → 1,9 s</b><span>p95 com 100 usuários</span></div>
+<div class="cartao kpi"><b>38 → 0</b><span>erros com 100 usuários</span></div>
+<div class="cartao kpi"><b>6,1 → 16,8</b><span>respostas por segundo</span></div>
+</div>
+<div class="leg" id="l_dp"></div>
+<div class="grade">
+<div class="cartao"><h3>p95 com 100 usuários (s)</h3><svg id="g_d1"></svg></div>
+<div class="cartao"><h3>p95 conforme os usuários (s)</h3><svg id="g_d2"></svg></div>
+</div>
+<div class="conclusao">Aumentar conexões tira os erros, mas é a paginação que tira a lentidão. Com 200 usuários ainda falha.</div>
+</section>
+
+<section data-t="Conclusões">
+<h1>Conclusões e o que fazer antes de expandir</h1>
+<div class="grade">
+<div class="cartao"><h3>O que aprendemos</h3><ol>
+<li>Hoje o usuário quase não sente os problemas.</li>
+<li>O risco vem do acúmulo de dados, mais que do número de estados.</li>
+<li>Índice certo e estatística protegem o banco, mas não salvam uma tela que traz tudo.</li>
+<li>O gargalo do sistema inteiro não era o que o estudo do banco indicava. Medir de ponta a ponta mudou a prioridade.</li></ol></div>
+<div class="cartao"><h3>Ações, em ordem</h3><ol>
+<li>Paginar vistorias e passagens e remover as consultas repetidas.</li>
+<li>Aumentar o pool de conexões.</li>
+<li>Corrigir a instalação em banco vazio (migração V97).</li>
+<li>Rodar ANALYZE após migrações.</li>
+<li>Criar índice (tenant_id, data) e em vistoria_visitas.</li>
+<li>Próximos alvos: fichas, sites e alertas sem cache.</li></ol></div>
+<div class="cartao"><h3>Limites do estudo</h3><ul>
+<li>Dados fictícios e volumes que nós definimos.</li>
+<li>Uma máquina só; não é o servidor real.</li>
+<li>Poucas repetições na P4, que é exploratória.</li>
+<li>Paginação é protótipo; a tela precisa ser adaptada.</li></ul></div>
+</div>
+<p><a href="dashboard.html">Explorar os dados com filtros</a></p>
+</section>
+</main>
+<script>
+const D={"emp":[1,2,5,10,50],"caixas":{"ausente":[[0.7576,0.8038,0.8515,0.9168,1.0041],[1.0282,1.1262,1.1495,1.1793,1.3376],[1.4339,1.5715,1.6035,1.6578,1.8669],[2.1257,2.234,2.337,2.4552,2.6772],[3.5383,3.6183,3.7285,3.9255,4.0071]],"atualizada":[[0.0384,0.0452,0.054,0.0607,0.0735],[0.0394,0.0475,0.0545,0.0655,0.0741],[0.0554,0.0633,0.0715,0.084,0.0959],[0.0514,0.0583,0.064,0.066,0.0802],[3.2484,3.5115,3.6185,3.7345,4.1001]],"estendida":[[0.0324,0.041,0.0455,0.0537,0.0661],[0.0469,0.0592,0.063,0.072,0.0892],[0.0532,0.0698,0.0805,0.093,0.1485],[0.0589,0.076,0.0805,0.0895,0.1091],[0.0693,0.0785,0.0865,0.092,0.1171]]},"blocos":{"ausente":[299.0,601.0,1429.0,2387.0,4092.0],"atualizada":[52.0,52.0,52.0,52.0,4092.0]},"calor":[["Ocorr\u00eancias, 1\u00aa p\u00e1gina",[15.8,21.1,22.4,36.5,1.0]],["Ocorr\u00eancias, p\u00e1gina distante",[6.3,6.8,1.0,1.0,1.0]],["Fichas sem foto",[1.1,1.2,1.0,1.0,1.0]],["Fichas por nome (controle)",[1.1,1.2,1.0,1.0,1.0]]],"p2":{"sem_indice":[0.8195,1.2065,2.222,4.0715,13.7675],"producao":[0.7795,1.28,1.6655,2.269,3.7235],"tenant_unidade_data":[0.8445,1.166,1.853,2.3225,3.9115],"tenant_data":[0.061,0.0795,0.093,0.0765,0.089]},"erro":{"ausente":[197.42,197.42,197.42,197.42,175.44],"atualizada":[1.0,2.0,4.97,10.06,41.55],"estendida":[1.0,1.0,1.0,1.0,0.85]},"p3":[[2.596,15.236,741.608,1176.684],[0.243,0.46,2.308,11.37],[1.925,13.344,4.438,6.706]],"carga":{"02x1|atual":[{"usuarios":1,"req_por_s":0.2,"mediana_ms":145.5,"p95_ms":1075.3,"erros":0},{"usuarios":10,"req_por_s":1.9,"mediana_ms":58.6,"p95_ms":241.9,"erros":0},{"usuarios":25,"req_por_s":4.4,"mediana_ms":84.7,"p95_ms":418.1,"erros":0},{"usuarios":50,"req_por_s":8.8,"mediana_ms":57.3,"p95_ms":550.4,"erros":0},{"usuarios":100,"req_por_s":16.9,"mediana_ms":63.7,"p95_ms":901.6,"erros":0},{"usuarios":200,"req_por_s":31.8,"mediana_ms":229.5,"p95_ms":2311.1,"erros":0}],"26x1|atual":[{"usuarios":1,"req_por_s":0.3,"mediana_ms":110.9,"p95_ms":227.7,"erros":0},{"usuarios":10,"req_por_s":1.9,"mediana_ms":66.4,"p95_ms":221.1,"erros":0},{"usuarios":25,"req_por_s":4.4,"mediana_ms":65.3,"p95_ms":409.0,"erros":0},{"usuarios":50,"req_por_s":8.8,"mediana_ms":58.8,"p95_ms":425.5,"erros":0},{"usuarios":100,"req_por_s":17.2,"mediana_ms":58.5,"p95_ms":986.1,"erros":0},{"usuarios":200,"req_por_s":27.9,"mediana_ms":604.8,"p95_ms":3689.5,"erros":0}],"26x5|atual":[{"usuarios":1,"req_por_s":0.2,"mediana_ms":133.8,"p95_ms":955.9,"erros":0},{"usuarios":10,"req_por_s":1.8,"mediana_ms":113.4,"p95_ms":927.2,"erros":0},{"usuarios":25,"req_por_s":4.4,"mediana_ms":106.8,"p95_ms":1556.2,"erros":0},{"usuarios":50,"req_por_s":8.2,"mediana_ms":177.6,"p95_ms":2919.0,"erros":0},{"usuarios":100,"req_por_s":6.1,"mediana_ms":4900.7,"p95_ms":31109.5,"erros":38},{"usuarios":200,"req_por_s":7.0,"mediana_ms":15609.7,"p95_ms":41862.6,"erros":108}],"26x5|paginado":[{"usuarios":25,"req_por_s":4.5,"mediana_ms":81.8,"p95_ms":813.1,"erros":0},{"usuarios":50,"req_por_s":9.0,"mediana_ms":80.0,"p95_ms":1158.8,"erros":0},{"usuarios":100,"req_por_s":15.8,"mediana_ms":216.3,"p95_ms":3300.9,"erros":0},{"usuarios":200,"req_por_s":8.4,"mediana_ms":8116.1,"p95_ms":32652.5,"erros":127}],"26x5|paginado_pool30":[{"usuarios":25,"req_por_s":4.5,"mediana_ms":83.6,"p95_ms":871.4,"erros":0},{"usuarios":50,"req_por_s":9.0,"mediana_ms":85.2,"p95_ms":1011.4,"erros":0},{"usuarios":100,"req_por_s":16.8,"mediana_ms":90.4,"p95_ms":1925.3,"erros":0},{"usuarios":200,"req_por_s":10.5,"mediana_ms":2348.7,"p95_ms":34814.4,"erros":54}],"26x5|pool30":[{"usuarios":25,"req_por_s":4.4,"mediana_ms":100.7,"p95_ms":1523.7,"erros":0},{"usuarios":50,"req_por_s":8.5,"mediana_ms":142.0,"p95_ms":2433.8,"erros":0},{"usuarios":100,"req_por_s":6.9,"mediana_ms":2070.4,"p95_ms":17982.2,"erros":0},{"usuarios":200,"req_por_s":7.9,"mediana_ms":14131.5,"p95_ms":33884.6,"erros":0}]},"telas":{"02x1|alertas":[30.2,148.6],"02x1|dashboard":[29.6,1.2],"02x1|fichas":[52.4,23.3],"02x1|ocorrencias":[31.3,5.6],"02x1|sites":[26.0,117.9],"02x1|vistorias_todas":[24.6,598.9],"02x1|visitas_todas":[62.3,1296.4],"05x1|alertas":[29.9,148.6],"05x1|dashboard":[31.2,1.2],"05x1|fichas":[78.7,23.3],"05x1|ocorrencias":[30.9,5.6],"05x1|sites":[30.9,295.3],"05x1|vistorias_todas":[34.4,1491.7],"05x1|visitas_todas":[93.6,3234.1],"10x1|alertas":[30.4,148.6],"10x1|dashboard":[25.3,1.2],"10x1|fichas":[94.5,23.3],"10x1|ocorrencias":[39.2,5.6],"10x1|sites":[24.9,591.0],"10x1|vistorias_todas":[87.7,2980.2],"10x1|visitas_todas":[284.8,6464.3],"26x1|alertas":[30.1,148.6],"26x1|dashboard":[16.5,1.2],"26x1|fichas":[186.5,23.3],"26x1|ocorrencias":[47.1,5.6],"26x1|sites":[43.3,1539.7],"26x1|vistorias_todas":[92.6,7747.5],"26x1|visitas_todas":[335.6,16811.5],"26x5|alertas":[31.4,174.8],"26x5|dashboard":[27.8,1.3],"26x5|fichas":[767.3,27.1],"26x5|ocorrencias":[101.4,5.6],"26x5|sites":[110.6,7707.7],"26x5|vistorias_todas":[374.3,38736.3],"26x5|visitas_todas":[1684.2,84020.8],"26x5-atual|alertas":[26.1,126.9],"26x5-atual|dashboard":[24.7,1.3],"26x5-atual|fichas":[825.4,27.1],"26x5-atual|ocorrencias":[105.1,5.6],"26x5-atual|sites":[119.2,7707.7],"26x5-atual|vistorias_todas":[486.6,38736.3],"26x5-atual|visitas_todas":[1612.3,84020.8],"26x5-pool30|alertas":[34.8,126.9],"26x5-pool30|dashboard":[27.3,1.3],"26x5-pool30|fichas":[779.2,27.1],"26x5-pool30|ocorrencias":[97.9,5.6],"26x5-pool30|sites":[180.1,7707.7],"26x5-pool30|vistorias_todas":[830.3,38736.3],"26x5-pool30|visitas_todas":[1616.5,84020.8],"26x5-paginado|alertas":[34.3,126.7],"26x5-paginado|dashboard":[31.2,1.3],"26x5-paginado|fichas":[785.6,27.1],"26x5-paginado|ocorrencias":[117.9,5.6],"26x5-paginado|sites":[166.4,7707.7],"26x5-paginado|vistorias_todas":[46.1,85.1],"26x5-paginado|visitas_todas":[57.6,105.2],"26x5-paginado_pool30|alertas":[25.9,126.7],"26x5-paginado_pool30|dashboard":[30.0,1.3],"26x5-paginado_pool30|fichas":[780.4,27.1],"26x5-paginado_pool30|ocorrencias":[107.9,5.6],"26x5-paginado_pool30|sites":[107.6,7707.7],"26x5-paginado_pool30|vistorias_todas":[31.9,85.1],"26x5-paginado_pool30|visitas_todas":[36.1,105.2]}};
+const AZ="#2a78d6",LA="#eb6834",VE="#1baf7a",AM="#eda100";
+const $=i=>document.getElementById(i),n=v=>v.toLocaleString("pt-BR",{maximumSignificantDigits:3});
+const leg=(id,s)=>$(id).innerHTML=s.map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join("");
+// eixo vertical comum; log opcional
+function eixo(max,min,log,H){
+ const lo=log?Math.floor(Math.log10(min)):0,hi=log?Math.ceil(Math.log10(max)):max*1.12;
+ const Y=v=>H-34-((log?Math.log10(v):v)-lo)/(hi-lo)*(H-52);
+ const marcas=log?Array.from({length:hi-lo+1},(_,i)=>10**(lo+i)):[0,.25,.5,.75,1].map(f=>f*max);
+ return [Y,marcas.map(m=>`<line x1="48" x2="550" y1="${Y(m)}" y2="${Y(m)}" stroke="#e4e3df"/><text x="43" y="${Y(m)+4}" text-anchor="end">${n(m)}</text>`).join("")];
+}
+function svg(id,h,corpo,w=560){const e=$(id);e.setAttribute("viewBox",`0 0 ${w} ${h}`);e.setAttribute("role","img");e.innerHTML=corpo}
+function linhas(id,xs,series,{log=false,titulo="",H=280}={}){
+ const v=series.flatMap(s=>s.v).filter(x=>x!=null&&x>0),[Y,g]=eixo(Math.max(...v),Math.min(...v),log,H);
+ const X=i=>70+i*(450/(xs.length-1));
+ let h=g+xs.map((x,i)=>`<text x="${X(i)}" y="${H-16}" text-anchor="middle">${x}</text>`).join("")+`<text x="300" y="${H-2}" text-anchor="middle">${titulo}</text>`;
+ series.forEach(s=>{const p=s.v.map((y,i)=>y==null?null:[X(i),Y(y),y,i]).filter(Boolean);
+  h+=`<polyline fill="none" stroke="${s.c}" stroke-width="2.5" points="${p.map(q=>q[0]+","+q[1]).join(" ")}"/>`+p.map(([x,y,val,i])=>`<circle cx="${x}" cy="${y}" r="5" fill="${s.c}" stroke="#fff" stroke-width="2"><title>${s.n} · ${xs[i]}: ${n(val)}</title></circle>`).join("")});
+ svg(id,H,h);
+}
+function barras(id,cats,series,{log=false,titulo="",H=280,rot=true}={}){
+ const v=series.flatMap(s=>s.v).filter(x=>x>0),[Y,g]=eixo(Math.max(...v),Math.min(...v),log,H);
+ const gw=490/cats.length,bw=Math.min(44,gw*.8/series.length);let h=g;
+ cats.forEach((c,i)=>{const x0=55+i*gw+(gw-bw*series.length)/2;
+  series.forEach((s,j)=>{const val=s.v[i],y=val>0?Y(val):H-34,cor=s.cores?s.cores[i]:s.c;
+   h+=`<rect x="${x0+j*bw+1}" y="${y}" width="${bw-2}" height="${H-34-y}" rx="3" fill="${cor}"><title>${s.n||c}: ${n(val)}</title></rect>`;
+   if(rot&&series.length*cats.length<=14)h+=`<text x="${x0+j*bw+bw/2}" y="${y-4}" text-anchor="middle">${n(val)}</text>`});
+  h+=`<text x="${55+i*gw+gw/2}" y="${H-16}" text-anchor="middle">${c}</text>`});
+ svg(id,H,h+`<text x="300" y="${H-2}" text-anchor="middle">${titulo}</text>`);
+}
+function caixas(id,xs,series,titulo){
+ const v=series.flatMap(s=>s.v.flat()),H=280,[Y,g]=eixo(Math.max(...v),Math.min(...v),true,H);let h=g;
+ xs.forEach((x,i)=>{const cx=100+i*105;h+=`<text x="${cx}" y="${H-16}" text-anchor="middle">${x}</text>`;
+  series.forEach((s,j)=>{const [a,b,m,c,d]=s.v[i],px=cx+(j-1)*24;
+   h+=`<g><title>${s.n} · ${x} empresas: mediana ${n(m)} ms</title><line x1="${px}" x2="${px}" y1="${Y(a)}" y2="${Y(d)}" stroke="${s.c}" stroke-width="2"/><rect x="${px-9}" y="${Y(c)}" width="18" height="${Math.max(3,Y(b)-Y(c))}" fill="${s.c}"/><line x1="${px-9}" x2="${px+9}" y1="${Y(m)}" y2="${Y(m)}" stroke="#000" stroke-width="1.5"/></g>`})});
+ svg(id,H,h+`<text x="300" y="${H-2}" text-anchor="middle">${titulo}</text>`);
+}
+const C=k=>D.carga[k],U=[1,10,25,50,100,200];
+const col=(k,campo,esc=1,us=U)=>us.map(u=>{const r=C(k).find(r=>r.usuarios===u);return r?r[campo]/esc:null});
+const tela=(c,t,i)=>D.telas[c+"|"+t][i];
+function desenhar(){
+ barras("g_prod",["Alertas de vistorias","Ligadas à V2 (<3%)","Demais"],[{v:[73,3,24],c:AZ,cores:[LA,AZ,"#b9b8b3"]}],{titulo:"% do tempo total de execução"});
+ const est=[["Sem estatística",LA,"ausente"],["Com estatística",AZ,"atualizada"],["Estendida",VE,"estendida"]];
+ leg("l_cx",est);caixas("g_cx",D.emp,est.map(([a,c,k])=>({n:a,c,v:D.caixas[k]})),"empresas no banco (ms)");
+ leg("l_bl",est.slice(0,2));barras("g_bl",D.emp,est.slice(0,2).map(([a,c,k])=>({n:a,c,v:D.blocos[k]})),{titulo:"empresas no banco"});
+ $("calor").innerHTML=`<tr><th>Consulta</th>${D.emp.map(e=>`<th>${e} emp.</th>`).join("")}</tr>`+D.calor.map(([a,v])=>`<tr><td>${a}</td>${v.map(x=>{const f=Math.min(1,Math.max(0,Math.log(x)/Math.log(40)));return `<td style="background:rgba(235,104,52,${(f*.85).toFixed(2)})">${n(x)}×</td>`}).join("")}</tr>`).join("");
+ const idx=[["Sem índice",LA,"sem_indice"],["Produção",AZ,"producao"],["(tenant, unidade, data)",AM,"tenant_unidade_data"],["(tenant, data)",VE,"tenant_data"]];
+ leg("l_p2",idx);linhas("g_p2",D.emp,idx.map(([a,c,k])=>({n:a,c,v:D.p2[k]})),{log:true,titulo:"empresas no banco (ms, escala log)"});
+ barras("g_p2b",["Sem índice","Produção","(t,u,data)","(t,data)"],[{v:idx.map(i=>D.p2[i[2]][4]),c:AZ,cores:idx.map(i=>i[1])}],{titulo:"tempo mediano em ms"});
+ leg("l_er",est);linhas("g_er",D.emp,est.map(([a,c,k])=>({n:a,c,v:D.erro[k]})),{log:true,titulo:"empresas no banco (vezes)"});
+ const p3=[["Original, sem índice",LA],["Original, com índice",AZ],["Reescrita",VE]];
+ leg("l_p3",p3);barras("g_p3",["350 (hoje)","1.000","8.000","8.000 × 5 emp."],p3.map(([a,c],i)=>({n:a,c,v:D.p3[i]})),{log:true,titulo:"vistorias no banco (ms)",H:260});
+ const cen=[["2 estados, 1 ano",AZ,"02x1|atual"],["26 estados, 1 ano",VE,"26x1|atual"],["26 estados, 5 anos",LA,"26x5|atual"]];
+ leg("l_p4",cen);
+ linhas("g_lat",U,cen.map(([a,c,k])=>({n:a,c,v:col(k,"p95_ms",1000)})),{log:true,titulo:"usuários simultâneos"});
+ linhas("g_vaz",U,cen.map(([a,c,k])=>({n:a,c,v:col(k,"req_por_s")})),{titulo:"usuários simultâneos"});
+ barras("g_err",U,[{n:"Erros",c:LA,v:col("26x5|atual","erros")}],{titulo:"usuários simultâneos"});
+ barras("g_med",cen.map(c=>c[0].replace(" estados","e")),[{n:"Mediana",c:"#b9b8b3",v:cen.map(c=>col(c[2],"mediana_ms",1000,[100])[0])},{n:"p95",c:AZ,v:cen.map(c=>col(c[2],"p95_ms",1000,[100])[0])}],{log:true,titulo:"cinza = mediana, azul = p95"});
+ const tam=[["2 estados",AZ,"02x1"],["26 estados, 1 ano",VE,"26x1"],["26 estados, 5 anos",LA,"26x5"]];
+ const T=["visitas_todas","vistorias_todas","sites","fichas","alertas","ocorrencias"],TN=["Passagens","Vistorias","Sites","Fichas","Alertas","Ocorrências"];
+ leg("l_mb",tam);barras("g_mb",TN,tam.map(([a,c,k])=>({n:a,c,v:T.map(t=>tela(k,t,1)/1024)})),{log:true,titulo:"MB, escala log"});
+ leg("l_ms",tam);barras("g_ms",TN,tam.map(([a,c,k])=>({n:a,c,v:T.map(t=>tela(k,t,0))})),{titulo:"ms"});
+ const cor=[["Atual",LA,"26x5|atual"],["30 conexões",AM,"26x5|pool30"],["Paginação",AZ,"26x5|paginado"],["As duas",VE,"26x5|paginado_pool30"]];
+ leg("l_dp",cor);
+ barras("g_d1",cor.map(c=>c[0]),[{c:AZ,cores:cor.map(c=>c[1]),v:cor.map(c=>col(c[2],"p95_ms",1000,[100])[0])}],{titulo:"menor é melhor"});
+ linhas("g_d2",[25,50,100,200],cor.map(([a,c,k])=>({n:a,c,v:col(k,"p95_ms",1000,[25,50,100,200])})),{log:true,titulo:"usuários simultâneos"});
+}
+const S=[...document.querySelectorAll("section")];let atual=0;
+function ir(i){atual=Math.max(0,Math.min(S.length-1,i));S.forEach((s,j)=>s.classList.toggle("on",j===atual));[...$("nav").children].forEach((b,j)=>b.setAttribute("aria-pressed",j===atual));history.replaceState(null,"","#"+atual);scrollTo(0,0)}
+S.forEach((s,i)=>{const b=document.createElement("button");b.textContent=(i+1)+". "+s.dataset.t;b.onclick=()=>ir(i);$("nav").append(b)});
+addEventListener("keydown",e=>{if(["ArrowRight","PageDown"," "].includes(e.key)){e.preventDefault();ir(atual+1)}if(["ArrowLeft","PageUp"].includes(e.key)){e.preventDefault();ir(atual-1)}});
+desenhar();ir(+location.hash.slice(1)||0);
+</script>
+</body>
+</html>
