@@ -114,6 +114,20 @@ São duas matrizes (ver PROPOSTA.md, seção 6). Sempre com `--repeticoes 30`.
 
 Grava os PNG em `analise/graficos/` e os números de cada gráfico em `analise/graficos/dados_graficos.csv`.
 
+Análise complementar (Shapiro-Wilk, regressão, intervalos de confiança e boxplots), dashboard interativo (`docs/dashboard.html`, abre direto no navegador, sem internet) e slides (`docs/APRESENTACAO.pptx`):
+
+```powershell
+.\.venv\Scripts\python analise/complementar.py
+```
+
+```powershell
+.\.venv\Scripts\python analise/dashboard.py
+```
+
+```powershell
+.\.venv\Scripts\python analise/slides.py
+```
+
 Sem índice, a consulta de vistorias cresce de forma quase quadrática. As medições que estouram o tempo limite ficam registradas como censuradas (`estourou_timeout`). O CSV traz também o erro de estimativa do planejador (`linhas_estimadas` e `linhas_reais_no_scan`).
 
 Variáveis de conexão (todas opcionais): `LAB5_PGHOST`, `LAB5_PGPORT`, `LAB5_PGDATABASE`, `LAB5_PGUSER`, `LAB5_PGPASSWORD`. Os padrões apontam para o contêiner do `docker-compose.yml`. O gerador recusa bancos que não se chamem `lab5`, pois ele apaga e recria as tabelas.

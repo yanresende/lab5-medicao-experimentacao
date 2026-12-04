@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab05 Sentinela</title>
+<style>
+:root{--fundo:#fcfcfb;--texto:#0b0b0b;--texto2:#52514e;--grade:#e4e3df}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px;background:var(--fundo);color:var(--texto);font:15px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto}
+h1{font-size:22px;margin:0 0 4px}p{color:var(--texto2);margin:0 0 14px}
+nav,.filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+button,select{font:inherit;padding:6px 12px;border:1px solid var(--grade);border-radius:6px;background:#fff;color:var(--texto);cursor:pointer}
+button[aria-pressed=true]{background:var(--texto);color:#fff}
+label{color:var(--texto2);font-size:13px;display:flex;flex-direction:column;gap:2px}
+.legenda{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--texto2)}
+.legenda i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+svg{width:100%;height:auto;display:block}svg text{font-size:12px;fill:var(--texto2)}
+#dica{position:fixed;display:none;background:#fff;border:1px solid var(--grade);border-radius:6px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 2px 8px #0002;white-space:pre}
+.tabela{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px;margin-top:14px}
+td,th{border-bottom:1px solid var(--grade);padding:4px 8px;text-align:right}td:first-child,th:first-child{text-align:left}
+</style>
+</head>
+<body>
+<main>
+<h1>Estatísticas, índices e escala multi-tenant no Sentinela</h1>
+<p>Réplica local com dados sintéticos. Cada ponto é a mediana de 30 medições. Passe o mouse para ver p95, plano e erro de estimativa.</p>
+<nav id="abas"></nav>
+<p id="conclusao"></p>
+<div class="filtros" id="filtros"></div>
+<div class="legenda" id="legenda"></div>
+<svg id="grafico" viewBox="0 0 940 420" role="img" aria-label="Gráfico da visão selecionada"></svg>
+<div class="tabela"><table id="tabela"></table></div>
+</main>
+<div id="dica"></div>
+<script>
+const D=/*DADOS*/[];
+const COR=["#2a78d6","#eb6834","#1baf7a","#eda100","#e87ba4"];
+const EST={ausente:["Sem estatística",1],atualizada:["Com estatística",0],estendida:["Estatística estendida",2]};
+const IDX={producao:["Produção",0],sem_indice:["Sem índice",1],tenant_data:["(tenant, data)",2],tenant_unidade_data:["(tenant, unidade, data)",3],v2:["Só V2",4]};
+const NOMES={ocorrencias_unidade_data:"Ocorrências por data",fichas_data_sem_foto:"Fichas sem foto",fichas_nome:"Fichas por nome (controle)",custom:"Customizado",generic:"Genérico",u1:"Unidade 1",u2:"Unidade 2",global:"Todas as unidades"};
+const nome=v=>NOMES[v]||(IDX[v]||EST[v]||[])[0]||String(v).replace("|off"," · deslocamento ").replace(/^u(\d)/,"Unidade $1").replace(/^global/,"Todas as unidades");
+const VISOES=[
+ {id:"p1",rotulo:"P1: estatística",texto:"Sem estatística em tenant_id, a listagem seletiva escolhe o índice errado e fica mais lenta.",estudo:"v2",serie:"estatistica_tenant",mapa:EST,valor:"med",f:{consulta_id:"ocorrencias_unidade_data",variante:"u1|off0",condicao:"producao",modo_plano:"custom"}},
+ {id:"p2",rotulo:"P2: escala",texto:"Com plano genérico, só (tenant, data) com estatística fica estável de 1 a 50 empresas.",estudo:"v2",serie:"condicao",mapa:IDX,valor:"med",f:{consulta_id:"ocorrencias_unidade_data",variante:"u1|off0",estatistica_tenant:"atualizada",modo_plano:"generic"}},
+ {id:"erro",rotulo:"Erro de estimativa",texto:"Linhas reais ÷ estimadas (1 = exato). Com índice e LIMIT o nó para cedo, então use \"Sem índice\" para comparar.",estudo:"v2",serie:"estatistica_tenant",mapa:EST,valor:"erro",f:{consulta_id:"ocorrencias_unidade_data",variante:"u1|off0",condicao:"sem_indice",modo_plano:"custom"}},
+ {id:"p3",rotulo:"P3: vistorias",texto:"Sem índice a consulta de alertas cresce quase ao quadrado; índice ou reescrita resolvem.",estudo:"vistorias",valor:"med",f:{variante:"u1",modo_plano:"custom"}}];
+let atual=VISOES[0];
+const $=id=>document.getElementById(id);
+const num=v=>v==null?"–":v.toLocaleString("pt-BR",{maximumSignificantDigits:3});
+function series(){
+ const base=D.filter(r=>r.estudo===atual.estudo&&Object.entries(atual.f).every(([k,v])=>r[k]===v));
+ if(atual.estudo==="vistorias"){
+  const xs=[[1,350,"350"],[1,1000,"1.000"],[1,8000,"8.000"],[5,40000,"8.000 × 5 empresas"]];
+  const s=[["vistorias_alertas","sem_indice","Original, sem índice",1],["vistorias_alertas","com_indice","Original, com índice",0],["vistorias_alertas_reescrita","sem_indice","Reescrita, sem índice",2],["vistorias_alertas_reescrita","com_indice","Reescrita, com índice",3]];
+  return {xs:xs.map(x=>x[2]),titulo:"Vistorias no banco",s:s.map(([q,c,n,i])=>({n,cor:COR[i],p:xs.map(([e,t])=>base.find(r=>r.consulta_id===q&&r.condicao===c&&r.empresas===e&&r.tamanho===t))}))};
+ }
+ const xs=[1,2,5,10,50];
+ return {xs,titulo:"Empresas no banco",s:Object.entries(atual.mapa).map(([k,[n,i]])=>({n,cor:COR[i],p:xs.map(e=>base.find(r=>r[atual.serie]===k&&r.empresas===e))})).filter(s=>s.p.some(Boolean))};
+}
+function desenhar(){
+ const {xs,titulo,s}=series(),k=atual.valor,vals=s.flatMap(a=>a.p.filter(r=>r&&r[k]>0).map(r=>r[k]));
+ $("conclusao").textContent=atual.texto;
+ $("legenda").innerHTML=s.map(a=>`<span><i style="background:${a.cor}"></i>${a.n}</span>`).join("");
+ const min=Math.floor(Math.log10(Math.min(...vals,k==="erro"?1:Infinity))),max=Math.max(min+1,Math.ceil(Math.log10(Math.max(...vals))));
+ const X=i=>90+i*(810/(xs.length-1)),Y=v=>360-(Math.log10(v)-min)/(max-min)*340,u=k==="erro"?"×":" ms";
+ let h="";
+ for(let e=min;e<=max;e++){const y=Y(10**e);h+=`<line x1="70" x2="920" y1="${y}" y2="${y}" stroke="#e4e3df"/><text x="62" y="${y+4}" text-anchor="end">${num(10**e)}${u}</text>`}
+ xs.forEach((x,i)=>h+=`<text x="${X(i)}" y="384" text-anchor="middle">${x}</text>`);
+ h+=`<text x="495" y="410" text-anchor="middle">${titulo} (eixo vertical logarítmico)</text>`;
+ s.forEach(a=>{
+  const pts=a.p.map((r,i)=>r&&r[k]>0?[X(i),Y(r[k]),r,i]:null).filter(Boolean);
+  h+=`<polyline fill="none" stroke="${a.cor}" stroke-width="2" points="${pts.map(p=>p[0]+","+p[1]).join(" ")}"/>`;
+  pts.forEach(([x,y,r,i])=>h+=`<circle cx="${x}" cy="${y}" r="6" fill="${a.cor}" stroke="#fcfcfb" stroke-width="2" data-d="${a.n} · ${xs[i]}\nMediana: ${num(r.med)} ms\np95: ${num(r.p95)} ms\nPlano: ${r.plano}\nErro de estimativa: ${num(r.erro)}×"/>`);
+ });
+ $("grafico").innerHTML=h;
+ $("tabela").innerHTML=`<tr><th>${titulo}</th>${xs.map(x=>`<th>${x}</th>`).join("")}</tr>`+s.map(a=>`<tr><td>${a.n}</td>${a.p.map(r=>`<td>${r?num(r[k])+u:"–"}</td>`).join("")}</tr>`).join("");
+}
+function filtros(){
+ const rotulos={consulta_id:"Consulta",variante:"Variante",condicao:"Índices",modo_plano:"Plano",estatistica_tenant:"Estatística"};
+ $("filtros").innerHTML="";
+ for(const campo in atual.f){
+  const opc=[...new Set(D.filter(r=>r.estudo===atual.estudo&&(campo!=="variante"||!atual.f.consulta_id||r.consulta_id===atual.f.consulta_id)).map(r=>r[campo]))];
+  if(!opc.includes(atual.f[campo]))atual.f[campo]=opc[0];
+  const l=document.createElement("label");l.textContent=rotulos[campo];
+  const sel=document.createElement("select");
+  opc.forEach(o=>sel.add(new Option(nome(o),o,false,o===atual.f[campo])));
+  sel.onchange=()=>{atual.f[campo]=sel.value;filtros();desenhar()};
+  l.append(sel);$("filtros").append(l);
+ }
+}
+function abas(){
+ $("abas").innerHTML="";
+ VISOES.forEach(v=>{const b=document.createElement("button");b.textContent=v.rotulo;b.setAttribute("aria-pressed",v===atual);b.onclick=()=>{atual=v;abas();filtros();desenhar()};$("abas").append(b)});
+}
+document.addEventListener("mousemove",e=>{const d=e.target.dataset&&e.target.dataset.d,t=$("dica");t.style.display=d?"block":"none";if(d){t.textContent=d;t.style.left=Math.min(e.clientX+12,innerWidth-t.offsetWidth-8)+"px";t.style.top=e.clientY+12+"px"}});
+abas();filtros();desenhar();
+</script>
+</body>
+</html>

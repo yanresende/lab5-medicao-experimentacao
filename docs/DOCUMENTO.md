@@ -90,7 +90,7 @@ Em todas: 30 medições por célula depois de 5 de aquecimento descartadas, orde
 
 ### 6.3 Análise
 
-Mann-Whitney U (as condições comparadas vêm de execuções diferentes, então as amostras são independentes), delta de Cliff como tamanho de efeito, Hodges-Lehmann como diferença típica em ms, correção de Holm dentro de cada pergunta, Spearman para a relação com o número de empresas. Mediana e p95 em vez de média, para não deixar a cauda longa dos tempos decidir o resultado (Goodhart).
+Mann-Whitney U (as condições comparadas vêm de execuções diferentes, então as amostras são independentes), delta de Cliff como tamanho de efeito, Hodges-Lehmann como diferença típica em ms, correção de Holm dentro de cada pergunta, Spearman para a relação com o número de empresas. Shapiro-Wilk para checar a normalidade, regressão linear do tempo sobre log2 do número de empresas e intervalo de confiança de 95% da diferença das medianas por bootstrap. Mediana e p95 em vez de média, para não deixar a cauda longa dos tempos decidir o resultado (Goodhart).
 
 ## 7. Resultados
 
@@ -102,17 +102,43 @@ Mann-Whitney U (as condições comparadas vêm de execuções diferentes, então
 | Erro de estimativa sem estatística | 200 vezes | 200 vezes | Sim |
 | Consulta de vistorias com 351 vistorias | 491,5 ms | 2,7 ms | **Não** |
 
+**Normalidade.** Shapiro-Wilk rejeitou a normalidade (p < 0,05) em 74,6% das 2.346 células, com assimetria mediana de 1,48 (cauda longa à direita). Isso confirma a escolha de testes não paramétricos.
+
 ### 7.2 P1: falta de estatística
 
 ![P1](../analise/graficos/p1_estatistica.png)
 
 Com estatística, o planejador usa `Index Scan` no índice da V2 e lê só a página pedida (0,05 ms). Sem ela, estima `tenant_id = 1` em 0,5% da tabela, escolhe o índice de tenant, lê todas as linhas da empresa e ordena (0,85 a 2,34 ms de 1 a 10 empresas). A diferença é de 17 a 39 vezes em proporção e menor que 2,5 ms em tempo absoluto. Com 50 empresas os dois estados empatam, pelo motivo da seção 7.4.
 
+![Distribuição P1](../analise/graficos/boxplot_p1.png)
+
+Diferença das medianas (sem menos com estatística), com IC de 95% por bootstrap (2.000 reamostras):
+
+| Empresas | Diferença | IC 95% |
+|---|---|---|
+| 1 | 0,80 ms | 0,76 a 0,84 |
+| 2 | 1,10 ms | 1,08 a 1,12 |
+| 5 | 1,53 ms | 1,50 a 1,56 |
+| 10 | 2,27 ms | 2,19 a 2,33 |
+| 50 | 0,11 ms | -0,01 a 0,26 (inclui zero) |
+
 ### 7.3 P2: escala com o número de empresas
 
 ![P2](../analise/graficos/p2_escala.png)
 
 Com o plano genérico (o que o driver JDBC passa a usar depois de 5 execuções), o padrão `($2 IS NULL OR unidade_id = $3)` impede o uso de qualquer índice que comece por `unidade_id`. A configuração de produção e a candidata `(tenant_id, unidade_id, data)` crescem de 0,8 para 3,7 ms; sem índice, chega a 14 ms. **Só `(tenant_id, data DESC)` fica estável (0,06 a 0,09 ms)**, porque serve à consulta com ou sem o filtro de unidade. Sem estatística, ela também perde a vantagem.
+
+Regressão do tempo sobre log2 do número de empresas (listagem da unidade 1, primeira página, plano genérico, estatística atualizada). A inclinação é o acréscimo em ms a cada vez que o número de empresas dobra:
+
+| Configuração | ms por dobra | IC 95% | R² |
+|---|---|---|---|
+| Sem índice | 2,27 | 2,11 a 2,42 | 0,85 |
+| Só V2 | 2,27 | 2,12 a 2,43 | 0,85 |
+| `(tenant_id, unidade_id, data)` | 0,56 | 0,53 a 0,58 | 0,94 |
+| Produção | 0,51 | 0,49 a 0,53 | 0,95 |
+| `(tenant_id, data)` | 0,004 | 0,002 a 0,006 | 0,09 |
+
+A inclinação de `(tenant_id, data)` difere de zero estatisticamente, mas é desprezível na prática. Onde o plano muda de repente (como produção no plano customizado com 50 empresas), a reta ajusta mal (R² de 0,66) e deve ser lida junto do gráfico.
 
 ### 7.4 Erro de estimativa e estatística estendida
 
@@ -150,6 +176,10 @@ Duas ressalvas:
 | 8.000 × 5 empresas | 1.176,68 ms | 11,79 ms | 7,29 ms | 7,30 ms |
 
 Sem índice, de 1.000 para 8.000 vistorias (8 vezes mais linhas) a consulta ficou 49 vezes mais lenta. O índice `(tenant_id, vistoria_id, data_visita)` resolve (55 vezes, mediana). A reescrita também resolve e não depende do índice, mas nos volumes pequenos o planejador escolheu `Nested Loop` por estimar 1 linha onde havia 38 a 108, o mesmo efeito da falta de estatística da P1.
+
+![Distribuição P3](../analise/graficos/boxplot_p3.png)
+
+O índice poupa, na unidade 1, 2,4 ms com 350 vistorias (IC 95%: 2,1 a 2,7), 14,8 ms com 1.000 (14,5 a 14,9), 739 ms com 8.000 (736 a 742) e 1.165 ms com 8.000 × 5 empresas (1.160 a 1.169).
 
 ## 8. Ameaças à validade
 
@@ -203,6 +233,6 @@ Nenhuma dessas mudanças foi aplicada em produção por este trabalho.
 
 ## 13. Reprodutibilidade, ética e divisão do trabalho
 
-- Tudo roda com `scripts/rodar_matrizes.py`, `analise/analisar.py` e `analise/graficos.py` (ver README). CSV e metadados de cada execução estão versionados em `dados/`.
+- Tudo roda com `scripts/rodar_matrizes.py`, `analise/analisar.py`, `analise/graficos.py`, `analise/complementar.py` e `analise/dashboard.py` (ver README). CSV e metadados de cada execução estão versionados em `dados/`.
 - Nenhum dado real saiu de produção; a produção foi consultada uma vez, só para leitura; nenhum teste de carga nem usuário sintético em produção.
 - Yan Araújo: instrumentação, operação, validação e calibração. Felipe Vieira: planejamento, método, análise, impacto, documento e apresentação. Os dois revisaram a parte do outro.
